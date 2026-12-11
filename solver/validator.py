@@ -7,6 +7,7 @@ Nie korzysta z modelu solvera. Plan to lista przydziałów (jeden na zajęcia):
 from __future__ import annotations
 
 import json
+import os
 from collections import defaultdict
 from dataclasses import dataclass, field
 from itertools import combinations
@@ -65,8 +66,11 @@ def zapisz_plan(plan: list[Przydzial], sciezka: str | Path) -> None:
             for p in sorted(plan, key=lambda p: p.zajecia_id)
         ]
     }
-    with open(sciezka, "w", encoding="utf-8") as f:
+    # Najpierw plik tymczasowy, potem podmiana: przerwany zapis nie zostawia uszkodzonego planu.
+    tymczasowy = Path(f"{sciezka}.tmp")
+    with open(tymczasowy, "w", encoding="utf-8") as f:
         json.dump(dane, f, ensure_ascii=False, indent=1)
+    os.replace(tymczasowy, sciezka)
 
 
 def plan_z_slownika(d: dict) -> list[Przydzial]:
