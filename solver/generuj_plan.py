@@ -25,6 +25,7 @@ from pathlib import Path
 from .data import wczytaj
 from .eksport import html_planu, svg_kosztu
 from .miary import policz
+from .uwagi import spelnienie as spelnienie_uwag
 from .validator import waliduj, zapisz_plan
 from .weights import DOMYSLNE_WAGI
 from .wyniki import Przebieg, markdown, sprzet
@@ -156,13 +157,18 @@ def main(argv: list[str] | None = None) -> int:
         tylko_etap_1=wynik.tylko_etap_1,
         czas_calkowity_s=uplynelo(),
     )
-    (katalog / "wyniki.md").write_text(markdown(raport, miary, przebieg), encoding="utf-8")
+    uwagi = spelnienie_uwag(dane, [(p, dane.zajecia[p.zajecia_id]) for p in wynik.plan if p.zajecia_id in dane.zajecia])
+    (katalog / "wyniki.md").write_text(markdown(raport, miary, przebieg, uwagi), encoding="utf-8")
     podsumowanie = {
         **asdict(przebieg),
         "naruszenia": {str(n): raport.liczba_wg_ograniczenia().get(n, 0) for n in range(1, 11)},
         "miary": asdict(miary),
         "kara": raport.wynik_miekkich,
         "skladniki_kary": raport.miekkie,
+        "kara_uwag": raport.wynik_uwag,
+        "skladniki_kary_uwag": raport.uwagi,
+        "uwagi_spelnione_w_tygodniu_7": sum(1 for _, k in uwagi if k == 0),
+        "uwagi_rozpoznane": sum(1 for _, k in uwagi if k is not None),
     }
     (katalog / "wyniki.json").write_text(json.dumps(podsumowanie, ensure_ascii=False, indent=1), encoding="utf-8")
 

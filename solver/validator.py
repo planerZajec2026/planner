@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from itertools import combinations
 from pathlib import Path
 
+from . import uwagi as uwagi_prowadzacych
 from .data import DNI, LICZBA_SLOTOW, Dane, Zajecia
 from .weights import DOMYSLNE_WAGI, LIMIT_SLOTOW_W_DNIU, PIERWSZY_SLOT_POZNY
 
@@ -43,6 +44,9 @@ class Raport:
     naruszenia: list[Naruszenie] = field(default_factory=list)
     miekkie: dict[str, int] = field(default_factory=dict)
     wynik_miekkich: int = 0
+    # Uwagi prowadzących (inne_uwagi): osobno, bo `wynik_miekkich` odtwarza web (src/lib/plan-problemy.ts).
+    uwagi: dict[str, int] = field(default_factory=dict)
+    wynik_uwag: int = 0
 
     @property
     def poprawny(self) -> bool:
@@ -241,6 +245,8 @@ def waliduj(dane: Dane, plan: list[Przydzial], wagi: dict[str, int] | None = Non
     raport.miekkie = ocen_miekkie(dane, ocenione)
     w = wagi or DOMYSLNE_WAGI
     raport.wynik_miekkich = sum(w.get(k, 0) * v for k, v in raport.miekkie.items())
+    raport.uwagi = uwagi_prowadzacych.ocen(dane, ocenione)
+    raport.wynik_uwag = sum(w.get(k, 0) * v for k, v in raport.uwagi.items())
     return raport
 
 

@@ -117,7 +117,7 @@ def test_zadanie_przechodzi_do_done_i_zapisuje_plan(conn, zadanie, krotki_limit)
     assert job["rozpoczeto"] and job["zakonczono"]
     assert job["raport"]["naruszenia"] == {}
     assert job["wynik_miekkich"] == sum(
-        w * job["raport"]["miekkie"][k] for k, w in __import__("solver.weights", fromlist=["x"]).DOMYSLNE_WAGI.items()
+        __import__("solver.weights", fromlist=["x"]).DOMYSLNE_WAGI[k] * v for k, v in job["raport"]["miekkie"].items()
     )
     liczba = conn.execute("select count(*) as n from public.plan_zajec where job_id = %s", (job_id,)).fetchone()["n"]
     assert liczba == 174

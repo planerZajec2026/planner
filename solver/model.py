@@ -17,6 +17,7 @@ from ortools.sat.python import cp_model
 
 from .data import DNI, LICZBA_SLOTOW, LICZBA_TYGODNI, Dane, Zajecia
 from .validator import Przydzial
+from .uwagi import WAGA_DLA_RODZAJU, limit_przerwy, niechciane_sloty, rozpoznane
 from .weights import DOMYSLNE_WAGI, LIMIT_SLOTOW_W_DNIU, PIERWSZY_SLOT_POZNY
 
 # Obecność zajęć w tygodniu: True = zawsze, literał = zależnie od wyboru solvera.
@@ -85,6 +86,7 @@ class Planista:
         self._przedzialy: dict[tuple, cp_model.IntervalVar] = {}
         self._pokrycie: dict[tuple[str, int, int], cp_model.IntVar] = {}
         self._czasy: dict[str, list[int]] = {}
+        self._dni_prow: dict[str, list[cp_model.IntVar]] = {}
         self._zbuduj()
 
     # --- zmienne ---------------------------------------------------------------------------------
@@ -332,31 +334,26 @@ class Planista:
                 kary.append(w["przeciazenie_dnia"] * LICZBA_TYGODNI * nadmiar)
 
         # Okienka prowadzących i preferencja co do liczby dni.
+        luki_p: dict[str, list[cp_model.IntVar]] = {}
         for p in sorted(dane.prowadzacy):
             zajecia_p = [z for z in zajecia if p in z.prowadzacy]
             if not zajecia_p:
                 continue
             o = self._zajete_sloty(zajecia_p, f"p_{p}")
-            kary += [w["okienka_prowadzacych"] * LICZBA_TYGODNI * luka for luka in self._okienka(o, f"p_{p}")]
+            luki_p[p] = self._okienka(o, f"p_{p}")
+            kary += [w["okienka_prowadzacych"] * LICZBA_TYGODNI * luka for luka in luki_p[p]]
             tryb = dane.preferencje.get(p, "brak")
             if tryb == "brak":
                 continue
-            uzyte = []
-            for dzien in range(len(DNI)):
-                dni_zajec = [
-                    sum(v for c, v in self.start[z.id].items() if c // LICZBA_SLOTOW == dzien) for z in zajecia_p
-                ]
-                u = m.NewBoolVar(f"dzien_{p}_{dzien}")
-                for ind in dni_zajec:
-                    m.Add(u >= ind)
-                m.Add(u <= sum(dni_zajec))
-                uzyte.append(u)
+            uzyte = self._dni_prowadzacego(p, zajecia_p)
             if tryb == "skumulowane":
                 kary += [w["preferencja_dni"] * u for u in uzyte]
             else:  # nieskumulowane: kara za każdy brakujący dzień do min(3, liczba zajęć)
                 brak = m.NewIntVar(0, 3, f"brak_dni_{p}")
                 m.Add(brak >= min(3, len(zajecia_p)) - sum(uzyte))
                 kary.append(w["preferencja_dni"] * brak)
+
+        kary += self._kary_uwag(zajecia, luki_p)
 
         for z in zajecia:
             # Sloty przed 9:00 i po 17:00, razy liczba spotkań.
@@ -373,6 +370,61 @@ class Planista:
                     kary.append(w["zla_wielkosc_sali"] * luz * x)
 
         self._kary = sum(kary)
+
+    def _dni_prowadzacego(self, p: str, zajecia_p: list[Zajecia]) -> list[cp_model.IntVar]:
+        """`u[dzien]` = 1, gdy prowadzący ma zajęcia w tym dniu tygodnia."""
+        if p not in self._dni_prow:
+            uzyte = []
+            for dzien in range(len(DNI)):
+                dni_zajec = [
+                    sum(v for c, v in self.start[z.id].items() if c // LICZBA_SLOTOW == dzien) for z in zajecia_p
+                ]
+                u = self.m.NewBoolVar(f"dzien_{p}_{dzien}")
+                for ind in dni_zajec:
+                    self.m.Add(u >= ind)
+                self.m.Add(u <= sum(dni_zajec))
+                uzyte.append(u)
+            self._dni_prow[p] = uzyte
+        return self._dni_prow[p]
+
+    def _kary_uwag(self, zajecia: list[Zajecia], luki_p: dict[str, list[cp_model.IntVar]]) -> list:
+        """Uwagi prowadzących (`inne_uwagi`, solver/uwagi.py), w tych samych jednostkach co `uwagi.ocen`."""
+        dane, m = self.dane, self.m
+        kary: list = []
+        for p, lista in rozpoznane(dane).items():
+            zajecia_p = [z for z in zajecia if p in z.prowadzacy]
+            if not zajecia_p:
+                continue
+            for i, u in enumerate(lista):
+                waga = self.wagi[WAGA_DLA_RODZAJU[u.rodzaj]]
+                if not waga:
+                    continue
+                niechciane = set(niechciane_sloty(u))
+                if u.rodzaj == "budynek":
+                    for z in zajecia_p:
+                        for r in dane.dozwolone_sale(z):
+                            if dane.sale[r].budynek != u.parametr:
+                                kary.append(waga * z.liczba_spotkan * self.sala[(z.id, r)])
+                elif niechciane:
+                    for z in zajecia_p:
+                        for c, v in self.start[z.id].items():
+                            start = c % LICZBA_SLOTOW + 1
+                            if n := len(niechciane & set(range(start, start + z.sloty))):
+                                kary.append(waga * n * z.liczba_spotkan * v)
+                elif u.rodzaj == "wolny_dzien":
+                    wszystkie = m.NewBoolVar(f"bez_wolnego_{p}_{i}")
+                    m.Add(wszystkie >= sum(self._dni_prowadzacego(p, zajecia_p)) - (len(DNI) - 1))
+                    kary.append(waga * LICZBA_TYGODNI * wszystkie)
+                elif u.rodzaj == "max_przerwa":
+                    # Okno limit+1 kolejnych pustych slotów w przerwie = jeden slot ponad limit.
+                    limit = limit_przerwy(u)
+                    for dzien in range(len(DNI)):
+                        luki = luki_p[p][dzien * LICZBA_SLOTOW : (dzien + 1) * LICZBA_SLOTOW]
+                        for s in range(LICZBA_SLOTOW - limit):
+                            ponad = m.NewBoolVar(f"przerwa_{p}_{i}_{dzien}_{s}")
+                            m.Add(ponad >= sum(luki[s : s + limit + 1]) - limit)
+                            kary.append(waga * LICZBA_TYGODNI * ponad)
+        return kary
 
     # --- rozwiązanie -----------------------------------------------------------------------------
 

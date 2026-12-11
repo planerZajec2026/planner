@@ -1,14 +1,7 @@
-<!--
-SZKIC raportu. Przed oddaniem:
-- uzupełnić miejsca oznaczone TODO (strona tytułowa, zrzuty ekranu, zaangażowanie, użycie AI),
-- sprawdzić, że liczby w rozdziale 3 zgadzają się z wyniki/wyniki.md i wyniki/eksperymenty/podsumowanie.md,
-- wyeksportować do PDF jako raport/raport.pdf (6–10 stron bez strony tytułowej i załączników).
--->
-
 # Generator planu zajęć: raport
 
-**Zespół:** TODO nazwa zespołu
-**Skład:** TODO imiona i nazwiska
+**Zespół:** Studenci zaoczni
+**Skład:** Mateusz Jaworski, Wojciech Jabłoński, Kuba Szczech
 **Repozytorium:** https://github.com/planerZajec2026/planner (tag `v1.0`)
 **Aplikacja:** https://studia-planer.vercel.app
 
@@ -47,6 +40,12 @@ w innych pomijamy. Kolizje wynikają więc dokładnie ze `studenci_grupy`.
 
 **Powiązania (10).** `rozne_dni`: dni zajęć z jednego powiązania są różne. `ten_sam_termin`: te same `t` i ta sama sala.
 
+**Uwagi prowadzących.** `dezyderaty_ogolne.inne_uwagi` to swobodny tekst, więc `solver/uwagi.py` rozpoznaje go
+wzorcami i zamienia na ograniczenia miękkie. W danych jest 12 uwag pięciu rodzajów: sale w budynku A, jeden dzień
+w tygodniu bez zajęć, zajęcia rano (sloty 1–5) albo po południu (od slotu 6), przerwa najwyżej 2 godziny (czyli
+najwyżej jeden pusty slot, bo k pustych slotów to przerwa k h 15 min) oraz brak zajęć po 17:00. Uwaga, której wzorce
+nie rozpoznają, jest wypisana w `wyniki.md` jako nierozpoznana, więc nowy zbiór danych nie zatrzyma generatora.
+
 **Walidator.** `solver/validator.py` sprawdza gotowy plan bez użycia modelu solvera, bezpośrednio z danych, i liczy
 naruszenia każdego z ograniczeń 1–10. Każde ograniczenie ma test, który je łamie (`solver/tests/test_validator.py`).
 
@@ -69,6 +68,8 @@ naruszenia każdego z ograniczeń 1–10. Każde ograniczenie ma test, który je
 | zajęcia przed 9:00 i po 17:00 | 1 | slot × spotkanie |
 | przeciążenie dnia grupy ponad 8 slotów | 4 | slot × tydzień |
 | za duża sala | 1 | punkt procentowy wolnych miejsc |
+| uwagi: budynek, pora dnia / wolny dzień / przerwa | 1 | spotkanie / slot × spotkanie / tydzień / slot × tydzień |
+| uwaga „bez zajęć po 17:00” | 3 | slot × spotkanie |
 
 **Dlaczego CP-SAT.** Problem ma dużo ograniczeń „nie nakładaj się” z wyborem tygodni i sal. CP-SAT ma do tego gotowe
 więzy (`NoOverlap` z przedziałami opcjonalnymi), szybko znajduje plan dopuszczalny, a przy optymalizacji podaje
@@ -77,8 +78,11 @@ wątkach) i przyjmuje limit czasu jako parametr.
 
 **Dlaczego dwa etapy.** Jeden model z funkcją celu od początku był wolniejszy w znalezieniu pierwszego planu:
 zmienne pomocnicze kosztów wydłużają propagację. Oddzielny etap 1 daje poprawny plan po sekundzie, więc nawet krótki
-limit kończy się planem bez naruszeń. TODO: opisać inne próbowane i odrzucone podejścia (jeśli były), np. heurystyki
-zachłanne albo przeszukiwanie lokalne.
+limit kończy się planem bez naruszeń.
+
+**Co odrzuciliśmy.** Od początku używaliśmy tylko CP-SAT i nie implementowaliśmy innych algorytmów (heurystyk
+zachłannych, przeszukiwania lokalnego, ILP). W obrębie CP-SAT odrzuciliśmy jeden model z funkcją celu od początku
+(wolniejszy pierwszy plan, zob. wyżej) i liczenie na jednym wątku (rozdział 3: wyraźnie gorsza kara w tym samym czasie).
 
 **Parametry solvera.** `num_workers` = min(8, liczba rdzeni logicznych) (argument `--workers`), `max_time_in_seconds` =
 limit minus czas wczytania i budowy modelu oraz zapas 5% (od 2 do 30 s) na walidację i zapis, `random_seed` = 0
@@ -200,19 +204,33 @@ TODO zrzuty ekranu z https://studia-planer.vercel.app:
   tygodni), a walidator w każdym tygodniu osobno. Dla zajęć co 2 tygodnie model może więc widzieć okienko, którego
   w danym tygodniu nie ma, i odwrotnie.
 - Przy kilku wątkach wynik zależy od przebiegu, nie tylko od ziarna; powtórzenia dają różne kary.
-- Nie modelujemy `dezyderaty_ogolne.inne_uwagi` (tekst dowolny).
-- TODO: co byśmy poprawili, np. przeszukiwanie lokalne (LNS) na gotowym planie albo dokładniejszy model okienek
-  w tygodniach.
+- Uwagi prowadzących (`inne_uwagi`) rozpoznajemy wzorcami tekstu. Uwaga sformułowana inaczej niż w danych zostanie
+  pominięta (jest wtedy wypisana w `wyniki.md` jako nierozpoznana). Kara za uwagi nie wchodzi do kary liczonej przez
+  interfejs przy ręcznej edycji, bo interfejs uwag nie zna.
+
+Co byśmy poprawili:
+
+- przeszukiwanie lokalne (LNS) na gotowym planie: CP-SAT robi je wewnętrznie, ale własne sąsiedztwa (np. jeden
+  rocznik albo jeden prowadzący naraz) mogłyby szybciej zmniejszać okienka,
+- dokładniejszy model okienek i przeciążenia: osobno w każdym tygodniu, tak jak liczy walidator,
+- uwagi prowadzących wpisywane w interfejsie jako dane strukturalne (rodzaj i parametr) zamiast swobodnego tekstu.
 
 ## 7. Zaangażowanie członków zespołu
 
-TODO dla każdej osoby: za co odpowiadała, które części systemu, eksperymentów i raportu przygotowała, udział w pracy.
+<!-- DO UZUPEŁNIENIA przez zespół: za co odpowiadała każda osoba, które części systemu, eksperymentów i raportu
+przygotowała oraz jaki był jej udział w pracy. -->
 
 | Osoba | Części systemu | Eksperymenty / raport | Udział |
 | --- | --- | --- | --- |
-| … | … | … | …% |
+| Mateusz Jaworski | … | … | …% |
+| Wojciech Jabłoński | … | … | …% |
+| Kuba Szczech | … | … | …% |
 
 ## 8. Użycie narzędzi AI
 
-TODO: do czego i w jakim zakresie zespół używał narzędzi AI (np. asystent programistyczny przy kodzie, testach,
-dokumentacji, przeglądzie kodu).
+Wymagania i plan pracy przygotował zespół: analizę zasad projektu i danych, wybór metody (CP-SAT), listę funkcji
+systemu i kolejność etapów (specyfikacje w `docs/specs/`).
+
+Z asystenta programistycznego **Claude Code** korzystaliśmy przy realizacji: dzielił wymagania na zadania
+programistyczne i implementował je: kod solvera i interfejsu, testy, migracje bazy, przegląd kodu (code review)
+i redakcję dokumentacji. Zespół przeglądał zmiany, uruchamiał system i decydował o tym, co trafia do repozytorium.

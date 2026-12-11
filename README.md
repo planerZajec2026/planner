@@ -25,7 +25,9 @@ Plan układa solver **OR-Tools CP-SAT** w dwóch etapach:
    Powiązania `rozne_dni` i `ten_sam_termin` są ograniczeniami równości i różności. Etap trwa zwykle około sekundy.
 2. **Optymalizacja.** Plan z etapu 1 jest podpowiedzią startową, a solver do końca limitu czasu minimalizuje karę
    za ograniczenia miękkie: preferencje `skumulowane` / `nieskumulowane`, okienka studentów i prowadzących, zajęcia
-   przed 9:00 i po 17:00, dni ponad 8 slotów i za duże sale. Wagi są w [`solver/weights.py`](solver/weights.py).
+   przed 9:00 i po 17:00, dni ponad 8 slotów, za duże sale oraz uwagi prowadzących z `dezyderaty_ogolne.inne_uwagi`
+   (budynek, wolny dzień, pora dnia, długość przerwy, brak zajęć po danej godzinie;
+   [`solver/uwagi.py`](solver/uwagi.py)). Wagi są w [`solver/weights.py`](solver/weights.py).
 
 Niezależny walidator ([`solver/validator.py`](solver/validator.py)) sprawdza gotowy plan bez użycia modelu solvera
 i liczy naruszenia każdego ograniczenia 1–10. Wspólne miary jakości z zasad oddania liczy
@@ -204,8 +206,5 @@ Konfigurację, wycofywanie zmian i zasady bezpieczeństwa opisuje [docs/wdrozeni
 
 ## Zespół
 
-<!-- TODO: uzupełnić imiona i nazwiska członków zespołu oraz nazwę zespołu -->
-
-| Osoba | Zakres pracy |
-| --- | --- |
-| … | … |
+**Studenci zaoczni**: Mateusz Jaworski, Wojciech Jabłoński, Kuba Szczech. Podział pracy opisuje rozdział 7 raportu
+([`raport/raport.pdf`](raport/raport.pdf)).

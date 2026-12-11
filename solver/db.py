@@ -55,7 +55,7 @@ def wczytaj_z_bazy(conn: psycopg.Connection) -> Dane:
             "zajecia": zajecia,
             "sale": _wiersze(
                 conn,
-                "select id, typ, pojemnosc, wyposazenie, dostepna_do_planowania from public.sale order by id",
+                "select id, typ, pojemnosc, wyposazenie, dostepna_do_planowania, budynek from public.sale order by id",
             ),
             "prowadzacy": _wiersze(
                 conn, "select id, czlonek_rady_wydzialu from public.prowadzacy_plan order by id"
@@ -76,7 +76,7 @@ def wczytaj_z_bazy(conn: psycopg.Connection) -> Dane:
                 conn, "select prowadzacy_id as prowadzacy, dzien, slot, typ from public.dezyderaty_terminy"
             ),
             "dezyderaty_ogolne": _wiersze(
-                conn, "select prowadzacy_id as prowadzacy, preferencja_dni from public.dezyderaty_ogolne"
+                conn, "select prowadzacy_id as prowadzacy, preferencja_dni, inne_uwagi from public.dezyderaty_ogolne"
             ),
             "kalendarz": kalendarz,
         }

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .miary import LIMIT_SLOTOW_DNIA, TYPOWY_TYDZIEN, Miary
+from .uwagi import Uwaga
 from .validator import Raport
 
 OGRANICZENIA = {
@@ -116,7 +117,45 @@ def sprzet() -> dict[str, str]:
     }
 
 
-def markdown(raport: Raport, miary: Miary, przebieg: Przebieg) -> str:
+def _uwagi(raport: Raport, przebieg: Przebieg, uwagi: list[tuple[Uwaga, int | None]]) -> list[str]:
+    if not uwagi:
+        return []
+    spelnione = sum(1 for _, k in uwagi if k == 0)
+    rozpoznane = sum(1 for _, k in uwagi if k is not None)
+    return [
+        "## Uwagi prowadzących (`inne_uwagi`)",
+        "",
+        "Uwagi z `dezyderaty_ogolne.inne_uwagi` to prośby, więc są ograniczeniami miękkimi (`solver/uwagi.py`).",
+        f"W tygodniu {TYPOWY_TYDZIEN} spełnionych jest {spelnione} z {rozpoznane} rozpoznanych uwag"
+        + (f" ({len(uwagi) - rozpoznane} nierozpoznanych)." if rozpoznane < len(uwagi) else "."),
+        "",
+        "| Prowadzący | Uwaga | Jak ją rozumiemy | Kara w tygodniu 7 |",
+        "| --- | --- | --- | ---: |",
+        *[
+            f"| {u.prowadzacy} | {u.tekst} | {u.opis()} | {'—' if k is None else ('0 (spełniona)' if k == 0 else k)} |"
+            for u, k in uwagi
+        ],
+        "",
+        "Kara w tygodniu 7: spotkania w innym budynku, sloty o niechcianej porze, pusty slot przerwy ponad limit albo 1,",
+        "gdy prowadzący ma zajęcia we wszystkie dni tygodnia. W całym semestrze (suma po 14 tygodniach):",
+        "",
+        "| Składnik | Waga | Wartość | Waga × wartość |",
+        "| --- | ---: | ---: | ---: |",
+        *[
+            f"| {k} | {przebieg.wagi.get(k, 0)} | {v} | {przebieg.wagi.get(k, 0) * v} |"
+            for k, v in raport.uwagi.items()
+        ],
+        f"| **kara za uwagi** | | | **{raport.wynik_uwag}** |",
+        "",
+        "Kara za uwagi jest w funkcji celu solvera, ale nie w karze z poprzedniej tabeli, bo tę samą karę liczy web",
+        "(edycja planu), który uwag nie zna.",
+        "",
+    ]
+
+
+def markdown(
+    raport: Raport, miary: Miary, przebieg: Przebieg, uwagi: list[tuple[Uwaga, int | None]] | None = None
+) -> str:
     liczby = raport.liczba_wg_ograniczenia()
     w = [
         "# Wyniki generowania planu",
@@ -193,9 +232,10 @@ def markdown(raport: Raport, miary: Miary, przebieg: Przebieg) -> str:
     ]
     if przebieg.kara_modelu is not None:
         w += [
-            "Solver minimalizuje funkcję celu modelu CP-SAT z tymi samymi wagami, ale okienka i przeciążenie dnia liczy",
-            "po dniu grupy lub prowadzącego łącznie ze wszystkich tygodni (razy 14), a nie w każdym tygodniu osobno.",
-            f"Dlatego jej wartość dla tego planu to {przebieg.kara_modelu}, a nie {raport.wynik_miekkich}"
+            "Solver minimalizuje funkcję celu modelu CP-SAT z tymi samymi wagami i z karą za uwagi prowadzących, ale okienka",
+            "i przeciążenie dnia liczy po dniu grupy lub prowadzącego łącznie ze wszystkich tygodni (razy 14), a nie w każdym",
+            f"tygodniu osobno. Dlatego jej wartość dla tego planu to {przebieg.kara_modelu}, a nie"
+            f" {raport.wynik_miekkich} + {raport.wynik_uwag}"
             + (
                 f"; dolna granica funkcji celu udowodniona przez solver to {przebieg.dolna_granica:.0f}."
                 if przebieg.dolna_granica is not None
@@ -203,5 +243,6 @@ def markdown(raport: Raport, miary: Miary, przebieg: Przebieg) -> str:
             ),
             "",
         ]
+    w += _uwagi(raport, przebieg, uwagi or [])
     w += ["Funkcja celu modelu w czasie działania: `postep.csv` i wykres `koszt.svg`.", ""]
     return "\n".join(w)
