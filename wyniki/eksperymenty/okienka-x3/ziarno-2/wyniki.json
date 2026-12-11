@@ -1,0 +1,57 @@
+{
+ "polecenie": "python generuj.py --dane requirements/dane_planu.json --wynik 'wyniki\\eksperymenty\\okienka-x3\\ziarno-2\\plan.json' --limit 300.0 --ziarno 2 --workers 8 --waga okienka_studentow=9 --waga okienka_prowadzacych=6",
+ "dane": "dane_planu.json",
+ "limit_s": 300.0,
+ "czas_s": 285.3938746999993,
+ "status": "FEASIBLE",
+ "workers": 8,
+ "ziarno": 2,
+ "wagi": {
+  "preferencja_dni": 5,
+  "okienka_studentow": 9,
+  "okienka_prowadzacych": 6,
+  "poza_godzinami": 1,
+  "przeciazenie_dnia": 4,
+  "zla_wielkosc_sali": 1
+ },
+ "dolna_granica": 2743.0,
+ "sprzet": {
+  "procesor": "AMD Ryzen 5 7600 6-Core Processor",
+  "rdzenie logiczne": "12",
+  "pamięć RAM": "31.1 GB",
+  "system": "Windows 10",
+  "Python": "3.14.0",
+  "OR-Tools": "9.15.6755"
+ },
+ "naruszenia": {
+  "1": 0,
+  "2": 0,
+  "3": 0,
+  "4": 0,
+  "5": 0,
+  "6": 0,
+  "7": 0,
+  "8": 0,
+  "9": 0,
+  "10": 0
+ },
+ "miary": {
+  "okienka_studentow": 11,
+  "okienka_prowadzacych": 2,
+  "zajecia_po_17": 18,
+  "zajecia_przed_9": 7,
+  "przeciazone_dni": 0,
+  "niespelnione_preferencje": 16,
+  "prowadzacy_z_preferencja": 35,
+  "wykorzystanie_sal_proc": 83.5
+ },
+ "kara": 4868,
+ "skladniki_kary": {
+  "preferencja_dni": 59,
+  "okienka_studentow": 109,
+  "okienka_prowadzacych": 45,
+  "poza_godzinami": 463,
+  "przeciazenie_dnia": 0,
+  "zla_wielkosc_sali": 2859
+ }
+}
