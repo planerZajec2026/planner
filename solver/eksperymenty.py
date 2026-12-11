@@ -2,15 +2,17 @@
 
     python -m solver.eksperymenty --dane requirements/dane_planu.json --limit 300 --powtorzenia 3
 
-Każde uruchomienie to zwykłe `generuj.py` z własnym katalogiem (KATALOG/<ustawienie>/ziarno-<n>/ z planem,
-wyniki.md, wykresem kosztu itd.). Na końcu powstaje KATALOG/podsumowanie.md: średnie i zakresy kary,
-wspólnych miar jakości i czasu dla każdego ustawienia.
+Każde uruchomienie to zwykłe `generuj.py` z własnym katalogiem (KATALOG/<ustawienie>/ziarno-<n>/ z wyniki.md,
+wyniki.json i wykresem kosztu; plan.json i plan.html zostają tylko z --zachowaj-plany). Katalog przebiegu jest
+czyszczony przed startem. Na końcu powstaje KATALOG/podsumowanie.md: średnie i zakresy kary, wspólnych miar jakości
+i czasu dla każdego uruchomionego ustawienia, tylko z przebiegów tego uruchomienia.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import shutil
 from pathlib import Path
 from statistics import mean
 
@@ -41,7 +43,15 @@ def _zakres(wartosci: list[float]) -> str:
     return f"{mean(wartosci):.1f} ({min(wartosci):.10g}–{max(wartosci):.10g})"
 
 
-def podsumowanie(katalog: Path, limit: float) -> str:
+def katalog_przebiegu(katalog: Path, nazwa: str, ziarno: int) -> Path:
+    return katalog / nazwa / f"ziarno-{ziarno}"
+
+
+def podsumowanie(katalog: Path, limit: float, ustawienia: list[str], powtorzenia: int) -> str:
+    """Tabela tylko z przebiegów tego uruchomienia: ustawienia z listy, ziarna 0..powtorzenia-1.
+
+    Przebieg bez wyniki.json (solver nie znalazł planu) liczy się jako nieudany: w kolumnie powtórzeń jest
+    „udane z wszystkich”, a średnie są z udanych."""
     wiersze = [
         "# Porównanie ustawień generatora",
         "",
@@ -53,20 +63,23 @@ def podsumowanie(katalog: Path, limit: float) -> str:
         + " | ".join(n for _, n in MIARY) + " |",
         "| --- | ---: | ---: | ---: | ---: | ---: | " + " | ".join("---:" for _ in MIARY) + " |",
     ]
-    for nazwa in USTAWIENIA:
-        wyniki = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((katalog / nazwa).glob("*/wyniki.json"))]
+    for nazwa in ustawienia:
+        pliki = [katalog_przebiegu(katalog, nazwa, z) / "wyniki.json" for z in range(powtorzenia)]
+        wyniki = [json.loads(p.read_text(encoding="utf-8")) for p in pliki if p.exists()]
+        udane = str(len(wyniki)) if len(wyniki) == powtorzenia else f"{len(wyniki)} z {powtorzenia}"
         if not wyniki:
+            wiersze.append(f"| {nazwa} | {udane} | " + " | ".join("—" for _ in range(4 + len(MIARY))) + " |")
             continue
         granice = [w["dolna_granica"] for w in wyniki if w.get("dolna_granica") is not None]
         wiersze.append(
-            f"| {nazwa} | {len(wyniki)} | {_zakres([sum(w['naruszenia'].values()) for w in wyniki])} "
+            f"| {nazwa} | {udane} | {_zakres([sum(w['naruszenia'].values()) for w in wyniki])} "
             f"| {_zakres([w['kara'] for w in wyniki])} | {_zakres(granice) if granice else '—'} "
             f"| {_zakres([round(w['czas_s'], 1) for w in wyniki])} | "
             + " | ".join(_zakres([w["miary"][k] for w in wyniki]) for k, _ in MIARY)
             + " |"
         )
     wiersze += ["", "Ustawienia (argumenty `generuj.py`):", ""]
-    wiersze += [f"- `{n}`: `{' '.join(a)}`" for n, a in USTAWIENIA.items()]
+    wiersze += [f"- `{n}`: `{' '.join(USTAWIENIA[n])}`" for n in ustawienia]
     return "\n".join(wiersze) + "\n"
 
 
@@ -77,20 +90,36 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--powtorzenia", type=int, default=3)
     p.add_argument("--katalog", default="wyniki/eksperymenty")
     p.add_argument("--ustawienia", nargs="*", choices=list(USTAWIENIA), help="domyślnie wszystkie")
+    p.add_argument(
+        "--zachowaj-plany", action="store_true",
+        help="zostaw plan.json i plan.html każdego przebiegu (domyślnie usuwane, tabela ich nie potrzebuje)",
+    )
     args = p.parse_args(argv)
     katalog = Path(args.katalog)
+    ustawienia = args.ustawienia or list(USTAWIENIA)
 
-    for nazwa in args.ustawienia or USTAWIENIA:
+    nieudane = 0
+    for nazwa in ustawienia:
         for ziarno in range(args.powtorzenia):
-            cel = katalog / nazwa / f"ziarno-{ziarno}"
+            cel = katalog_przebiegu(katalog, nazwa, ziarno)
+            # Stare pliki z poprzedniego uruchomienia nie mogą trafić do tabeli, gdy ten przebieg się nie uda.
+            shutil.rmtree(cel, ignore_errors=True)
             print(f"== {nazwa}, ziarno {ziarno}")
-            generuj(
+            kod = generuj(
                 ["--dane", args.dane, "--wynik", str(cel / "plan.json"), "--limit", str(args.limit),
                  "--ziarno", str(ziarno), *USTAWIENIA[nazwa]]
             )
-    (katalog / "podsumowanie.md").write_text(podsumowanie(katalog, args.limit), encoding="utf-8")
+            if not (cel / "wyniki.json").exists():
+                nieudane += 1
+                print(f"   nie znaleziono planu (kod {kod})")
+            if not args.zachowaj_plany:
+                for plik in ("plan.json", "plan.html"):
+                    (cel / plik).unlink(missing_ok=True)
+    (katalog / "podsumowanie.md").write_text(
+        podsumowanie(katalog, args.limit, ustawienia, args.powtorzenia), encoding="utf-8"
+    )
     print(f"podsumowanie: {katalog / 'podsumowanie.md'}")
-    return 0
+    return 1 if nieudane else 0
 
 
 if __name__ == "__main__":

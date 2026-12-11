@@ -38,8 +38,13 @@ def _okienka(sloty: set[int]) -> int:
     return (max(sloty) - min(sloty) + 1) - len(sloty) if sloty else 0
 
 
-def grupy_bez_all(dane: Dane) -> list[str]:
-    return sorted(g for g in dane.grupy if not g.endswith("-ALL"))
+def zestawy_grup_studentow(dane: Dane) -> list[frozenset[str]]:
+    """Unikalne zestawy grup studentów (z `studenci_grupy`), uzupełnione o grupy nadrzędne."""
+    grupy_studenta: dict[str, set[str]] = defaultdict(set)
+    for g, studenci in dane.studenci_grup.items():
+        for s in studenci:
+            grupy_studenta[s].update(dane.przodkowie(g))
+    return sorted({frozenset(g) for g in grupy_studenta.values()}, key=sorted)
 
 
 def policz(dane: Dane, plan: list[Przydzial], tydzien: int = TYPOWY_TYDZIEN) -> Miary:
@@ -59,16 +64,19 @@ def policz(dane: Dane, plan: list[Przydzial], tydzien: int = TYPOWY_TYDZIEN) -> 
         for prow in z.prowadzacy:
             prow_dzien[(prow, p.dzien)] |= sloty
 
-    # Dzień grupy to jej zajęcia i zajęcia grup nadrzędnych (np. wykład dla całego rocznika, grupa …-ALL).
+    # Dzień studenta to zajęcia wszystkich jego grup i ich grup nadrzędnych (np. wykład dla rocznika, laboratorium
+    # podgrupy, przedmiot wybieralny). Studenci z tym samym zestawem grup mają ten sam plan, więc liczymy każdy
+    # unikalny zestaw raz. Dzięki temu grupa pośrednia (np. specjalność z podgrupami) nie daje okienek, których
+    # żaden student nie ma, a zajęcia wybieralne trafiają do dnia studentów, którzy na nie chodzą.
     dni = {d for _, d in grupa_dzien}
-    dzien_grupy: dict[tuple[str, int], set[int]] = {}
-    for g in grupy_bez_all(dane):
+    dzien_studenta: dict[tuple[frozenset[str], int], set[int]] = {}
+    for zestaw in zestawy_grup_studentow(dane):
         for d in dni:
             sloty: set[int] = set()
-            for przodek in dane.przodkowie(g):
-                sloty |= grupa_dzien.get((przodek, d), set())
+            for g in zestaw:
+                sloty |= grupa_dzien.get((g, d), set())
             if sloty:
-                dzien_grupy[(g, d)] = sloty
+                dzien_studenta[(zestaw, d)] = sloty
 
     niespelnione, z_preferencja = _preferencje(dane, w_tygodniu, prow_dzien)
 
@@ -78,11 +86,11 @@ def policz(dane: Dane, plan: list[Przydzial], tydzien: int = TYPOWY_TYDZIEN) -> 
         if p.sala in dane.sale and dane.sale[p.sala].pojemnosc
     ]
     return Miary(
-        okienka_studentow=sum(_okienka(s) for s in dzien_grupy.values()),
+        okienka_studentow=sum(_okienka(s) for s in dzien_studenta.values()),
         okienka_prowadzacych=sum(_okienka(s) for s in prow_dzien.values()),
         zajecia_po_17=po_17,
         zajecia_przed_9=przed_9,
-        przeciazone_dni=sum(1 for s in dzien_grupy.values() if len(s) > LIMIT_SLOTOW_DNIA),
+        przeciazone_dni=sum(1 for s in dzien_studenta.values() if len(s) > LIMIT_SLOTOW_DNIA),
         niespelnione_preferencje=niespelnione,
         prowadzacy_z_preferencja=z_preferencja,
         wykorzystanie_sal_proc=round(sum(wypelnienie) / len(wypelnienie), 1) if wypelnienie else 0.0,

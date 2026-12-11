@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 from itertools import combinations
@@ -66,11 +67,27 @@ def zapisz_plan(plan: list[Przydzial], sciezka: str | Path) -> None:
             for p in sorted(plan, key=lambda p: p.zajecia_id)
         ]
     }
-    # Najpierw plik tymczasowy, potem podmiana: przerwany zapis nie zostawia uszkodzonego planu.
+    # Najpierw plik tymczasowy (zapisany na dysk), potem podmiana: przerwany zapis nie zostawia uszkodzonego planu.
     tymczasowy = Path(f"{sciezka}.tmp")
     with open(tymczasowy, "w", encoding="utf-8") as f:
         json.dump(dane, f, ensure_ascii=False, indent=1)
-    os.replace(tymczasowy, sciezka)
+        f.flush()
+        os.fsync(f.fileno())
+    # Na Windows podmiana się nie uda, dopóki inny program (np. podgląd pliku) trzyma plan otwarty: ponawiamy
+    # przez ok. 2 s, a potem zgłaszamy błąd. Plan zostaje wtedy w pliku .tmp.
+    for proba in range(PROBY_PODMIANY):
+        try:
+            os.replace(tymczasowy, sciezka)
+            return
+        except PermissionError:
+            if proba == PROBY_PODMIANY - 1:
+                raise PermissionError(
+                    f"nie można podmienić {sciezka} (plik otwarty w innym programie?); plan jest w {tymczasowy}"
+                ) from None
+            time.sleep(0.2)
+
+
+PROBY_PODMIANY = 10
 
 
 def plan_z_slownika(d: dict) -> list[Przydzial]:

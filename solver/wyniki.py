@@ -39,6 +39,8 @@ class Przebieg:
     kara_modelu: int | None = None
     dolna_granica: float | None = None
     sprzet: dict[str, str] = field(default_factory=dict)
+    tylko_etap_1: bool = False
+    czas_calkowity_s: float | None = None  # od uruchomienia do końca zapisu wyników (z walidacją i eksportem)
 
 
 def _polecenie(*args: str) -> str:
@@ -123,8 +125,14 @@ def markdown(raport: Raport, miary: Miary, przebieg: Przebieg) -> str:
         "",
         f"- polecenie: `{przebieg.polecenie}`",
         f"- dane: `{przebieg.dane}`",
-        f"- status solvera: {przebieg.status}",
+        f"- status solvera: {przebieg.status}"
+        + (" (plan startowy z etapu 1: optymalizacja nie zwróciła planu w limicie czasu)" if przebieg.tylko_etap_1 else ""),
         f"- czas generowania: {przebieg.czas_s:.1f} s (limit {przebieg.limit_s:.0f} s), od uruchomienia do zapisu planu",
+        *(
+            [f"- czas całkowity: {przebieg.czas_calkowity_s:.1f} s, razem z walidacją, eksportem i zapisem wyników"]
+            if przebieg.czas_calkowity_s is not None
+            else []
+        ),
         f"- solver: OR-Tools CP-SAT, {przebieg.workers} wątków, ziarno losowe {przebieg.ziarno}",
         "",
         "## Sprzęt",
@@ -159,9 +167,10 @@ def markdown(raport: Raport, miary: Miary, przebieg: Przebieg) -> str:
         "",
         "Jak liczymy miary tam, gdzie zasady zostawiają wybór:",
         "",
-        "- **Okienka studentów** i **przeciążone dni**: dla każdej grupy z tabeli `grupy` bez grup `…-ALL`. Dzień grupy",
-        "  to jej zajęcia oraz zajęcia jej grup nadrzędnych (`grupa_nadrzedna`, aż do `…-ALL`), np. wykład dla rocznika.",
-        f"  Przeciążony dzień to para (grupa, dzień) z więcej niż {LIMIT_SLOTOW_DNIA} zajętymi slotami.",
+        "- **Okienka studentów** i **przeciążone dni**: dla każdego unikalnego zestawu grup studenta (`studenci_grupy`,",
+        "  z grupami nadrzędnymi aż do `…-ALL`); studenci z tym samym zestawem mają ten sam plan, więc liczą się raz.",
+        "  Dzień studenta to zajęcia wszystkich jego grup: wykłady rocznika, ćwiczenia, laboratoria podgrupy, wybieralne.",
+        f"  Przeciążony dzień to para (zestaw grup, dzień) z więcej niż {LIMIT_SLOTOW_DNIA} zajętymi slotami.",
         "- **Zajęcia po 17:00 / przed 9:00**: liczba spotkań w tygodniu 7, które zajmują choć jeden ze slotów 10–12 / slot 1.",
         "- **Niespełnione preferencje**: prowadzący z preferencją i zajęciami w tygodniu 7. `skumulowane` jest spełniona,",
         f"  gdy liczba dni z zajęciami ≤ ⌈sloty prowadzącego w tygodniu / {LIMIT_SLOTOW_DNIA}⌉; `nieskumulowane`, gdy",

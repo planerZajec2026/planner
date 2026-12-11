@@ -7,13 +7,68 @@ from solver.miary import policz
 from .conftest import przydzial, zajecia, zbuduj
 
 
-def test_okienka_grupy_licza_zajecia_grup_nadrzednych_bez_grup_all():
+def test_okienka_studentow_licza_zajecia_grup_nadrzednych():
     d = zbuduj(zajecia_lista=[zajecia("Z1"), zajecia("Z2", grupy=["R1-G1"], prowadzacy=["P02"])])
     plan = [przydzial("Z1", dzien=1, slot=1), przydzial("Z2", dzien=1, slot=5, sala="S4")]
     m = policz(d, plan)
-    # R1-G1: sloty 1-2 (wykład rocznika) i 5-6 -> okienko 3-4. R1-G2: tylko 1-2. R1-ALL i R2-ALL pominięte.
+    # Zestaw {R1-ALL, R1-G1} (s1, s2): sloty 1-2 (wykład rocznika) i 5-6 -> okienko 3-4. {R1-ALL, R1-G2}: tylko 1-2.
     assert m.okienka_studentow == 2
     assert m.okienka_prowadzacych == 0  # każdy prowadzący ma jedne zajęcia
+
+
+def _z_grupa_posrednia_i_wybieralna() -> dict:
+    """R1-ALL -> R1-SPEC (specjalność) -> R1-SPEC-L1 / R1-SPEC-L2; R1-OPC to przedmiot wybieralny tylko dla s1."""
+    return {
+        "grupy": [
+            {"id": "R1-ALL", "rocznik": "R1", "grupa_nadrzedna": None, "liczba_studentow": 2},
+            {"id": "R1-SPEC", "rocznik": "R1", "grupa_nadrzedna": "R1-ALL", "liczba_studentow": 2},
+            {"id": "R1-SPEC-L1", "rocznik": "R1", "grupa_nadrzedna": "R1-SPEC", "liczba_studentow": 1},
+            {"id": "R1-SPEC-L2", "rocznik": "R1", "grupa_nadrzedna": "R1-SPEC", "liczba_studentow": 1},
+            {"id": "R1-OPC", "rocznik": "R1", "grupa_nadrzedna": "R1-ALL", "liczba_studentow": 1},
+        ],
+        "studenci_grupy": [
+            {"student": "s1", "grupa": "R1-ALL"}, {"student": "s2", "grupa": "R1-ALL"},
+            {"student": "s1", "grupa": "R1-SPEC"}, {"student": "s2", "grupa": "R1-SPEC"},
+            {"student": "s1", "grupa": "R1-SPEC-L1"}, {"student": "s2", "grupa": "R1-SPEC-L2"},
+            {"student": "s1", "grupa": "R1-OPC"},
+        ],
+        "kolizje_grup": [],
+    }
+
+
+def test_grupa_posrednia_nie_daje_okienek_ktorych_nie_ma_zaden_student():
+    d = zbuduj(
+        zajecia_lista=[
+            zajecia("Z1", grupy=["R1-SPEC"]),
+            zajecia("Z2", grupy=["R1-SPEC-L1"], prowadzacy=["P02"]),
+            zajecia("Z3", grupy=["R1-SPEC-L2"], prowadzacy=["P02"]),
+            zajecia("Z4", grupy=["R1-SPEC"]),
+        ],
+        **_z_grupa_posrednia_i_wybieralna(),
+    )
+    # Z1 1-2, Z2/Z3 (lab każdej podgrupy) 3-4, Z4 5-6: obaj studenci mają ciągły dzień 1-6.
+    # Liczenie po grupach dałoby R1-SPEC okienko 3-4, którego nikt nie ma.
+    plan = [
+        przydzial("Z1", dzien=1, slot=1),
+        przydzial("Z2", dzien=1, slot=3, sala="S4"),
+        przydzial("Z3", dzien=1, slot=3, sala="S2"),
+        przydzial("Z4", dzien=1, slot=5),
+    ]
+    assert policz(d, plan).okienka_studentow == 0
+
+
+def test_zajecia_wybieralne_licza_sie_do_dnia_studenta():
+    d = zbuduj(
+        zajecia_lista=[
+            zajecia("Z1", grupy=["R1-SPEC-L1"], sloty_na_spotkanie=6),
+            zajecia("Z2", grupy=["R1-OPC"], prowadzacy=["P02"], sloty_na_spotkanie=3),
+        ],
+        **_z_grupa_posrednia_i_wybieralna(),
+    )
+    # s1: lab 1-6 i wybieralny 9-11 -> okienko 7-8 i 9 slotów (przeciążony dzień). s2 nie ma tego dnia zajęć.
+    plan = [przydzial("Z1", dzien=1, slot=1), przydzial("Z2", dzien=1, slot=9, sala="S4")]
+    m = policz(d, plan)
+    assert (m.okienka_studentow, m.przeciazone_dni) == (2, 1)
 
 
 def test_okienka_prowadzacego():

@@ -99,12 +99,13 @@ def _widok(
     nazwa: Callable[[str], str],
     wybierz: Callable[[str], list[tuple[Przydzial, Zajecia]]],
 ) -> str:
-    spis = " ".join(f'<a href="#{kotwica}-{escape(k)}">{escape(k)}</a>' for k in klucze)
+    # Kotwice z numerem, nie z nazwą: identyfikatory ze spacjami czy znakami spoza ASCII psułyby linki.
+    spis = " ".join(f'<a href="#{kotwica}-{i}">{escape(k)}</a>' for i, k in enumerate(klucze))
     sekcje = []
-    for k in klucze:
+    for i, k in enumerate(klucze):
         wpisy = wybierz(k)
         sekcje.append(
-            f'<section id="{kotwica}-{escape(k)}"><h3>{escape(nazwa(k))} '
+            f'<section id="{kotwica}-{i}"><h3>{escape(nazwa(k))} '
             f'<span class="top">({len(wpisy)} zajęć · <a href="#">do góry</a>)</span></h3>{_siatka(wpisy)}</section>'
         )
     return f'<h2 id="{kotwica}">{tytul}</h2><p class="spis">{spis}</p>' + "".join(sekcje)

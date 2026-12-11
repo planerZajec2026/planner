@@ -30,6 +30,8 @@ class Wynik:
     czas: float
     cel: int | None = None  # kara za ograniczenia miękkie wg modelu (mniej = lepiej)
     dolna_granica: float | None = None  # solver dowodzi, że kara nie może być mniejsza
+    # Etap 2 nie zwrócił planu (np. skończył się czas), więc wynikiem jest plan startowy z etapu 1.
+    tylko_etap_1: bool = False
 
     @property
     def znaleziono(self) -> bool:
@@ -423,7 +425,7 @@ class Planista:
         status = solver.Solve(self.m, _LepszePlany(zglos))
         nazwa = solver.StatusName(status)
         if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-            return Wynik("FEASIBLE", plan_startowy, time.monotonic() - poczatek)
+            return Wynik("FEASIBLE", plan_startowy, time.monotonic() - poczatek, tylko_etap_1=True)
         return Wynik(
             nazwa,
             self._odczytaj(solver),

@@ -84,3 +84,74 @@ def test_eksperymenty_daja_tabele_porownawcza(tmp_path):
     wiersz = next(w for w in tabela.splitlines() if w.startswith("| 1-watek"))
     assert wiersz.split("|")[2:4] == [" 2 ", " 0 "]  # dwa powtórzenia, zero naruszeń
     assert "8-watkow |" not in tabela  # nieuruchomione ustawienia nie trafiają do tabeli
+    przebieg = katalog / "1-watek" / "ziarno-0"
+    assert (przebieg / "wyniki.json").exists() and not (przebieg / "plan.json").exists()  # plany bez --zachowaj-plany
+
+
+def test_kotwice_html_nie_zaleza_od_nazw(dane):
+    html = html_planu(dane, [przydzial("Z1", dzien=1, slot=1)])
+    assert 'href="#prowadzacy-0"' in html and 'id="prowadzacy-0"' in html
+
+
+@pytest.mark.parametrize("waga", ["okienka_studentow=--5", "okienka_studentow=-1", "okienka_studentow=x", "nieznana=1"])
+def test_zla_waga_to_blad_argumentow(tmp_path, waga):
+    from solver.generuj_plan import main
+
+    with pytest.raises(SystemExit) as e:
+        main(["--dane", "x.json", "--wynik", str(tmp_path / "plan.json"), "--waga", waga])
+    assert e.value.code == 2
+
+
+def test_limit_za_maly_na_solver_to_blad_bez_przekroczenia(tmp_path, monkeypatch):
+    pytest.importorskip("ortools")
+    from solver import generuj_plan
+
+    sciezka_danych = tmp_path / "dane.json"
+    sciezka_danych.write_text(json.dumps(mini_slownik()), encoding="utf-8")
+    monkeypatch.setattr(generuj_plan, "zapas_s", lambda limit: limit)  # cały limit idzie na zapas
+    plan_json = tmp_path / "plan.json"
+
+    assert generuj_plan.main(["--dane", str(sciezka_danych), "--wynik", str(plan_json), "--limit", "3"]) == 1
+    assert not plan_json.exists()
+
+
+def test_polecenie_da_sie_skopiowac():
+    from solver.generuj_plan import _polecenie
+
+    polecenie = _polecenie(["--dane", "moje dane.json"])
+    assert polecenie.startswith("python generuj.py --dane ")
+    assert "moje dane.json" in polecenie and polecenie != "python generuj.py --dane moje dane.json"
+
+
+def test_zapis_planu_jest_atomowy(tmp_path):
+    from solver.validator import zapisz_plan
+
+    sciezka = tmp_path / "plan.json"
+    sciezka.write_text("stary", encoding="utf-8")
+    zapisz_plan([przydzial("Z1")], sciezka)
+    assert [p.zajecia_id for p in wczytaj_plan(sciezka)] == ["Z1"]
+    assert not (tmp_path / "plan.json.tmp").exists()
+
+
+def test_podsumowanie_pomija_stare_i_nieuruchomione_przebiegi(tmp_path):
+    from solver.eksperymenty import katalog_przebiegu, podsumowanie
+
+    def zapisz(nazwa: str, ziarno: int, kara: int) -> None:
+        cel = katalog_przebiegu(tmp_path, nazwa, ziarno)
+        cel.mkdir(parents=True)
+        miary = dict.fromkeys(
+            ["okienka_studentow", "okienka_prowadzacych", "zajecia_po_17", "zajecia_przed_9", "przeciazone_dni",
+             "niespelnione_preferencje", "wykorzystanie_sal_proc"], 0,
+        )
+        (cel / "wyniki.json").write_text(
+            json.dumps({"naruszenia": {"1": 0}, "kara": kara, "czas_s": 1.0, "miary": miary}), encoding="utf-8"
+        )
+
+    zapisz("1-watek", 0, 100)
+    zapisz("1-watek", 2, 999)  # z poprzedniego uruchomienia z --powtorzenia 3
+    zapisz("8-watkow", 0, 50)  # ustawienie nieuruchomione teraz
+    tabela = podsumowanie(tmp_path, 5, ["1-watek"], 2)
+
+    wiersz = next(w for w in tabela.splitlines() if w.startswith("| 1-watek"))
+    assert wiersz.split("|")[2:5] == [" 1 z 2 ", " 0 ", " 100 "]  # ziarno 1 nieudane, ziarno 2 pominięte
+    assert "8-watkow" not in tabela
