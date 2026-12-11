@@ -44,13 +44,13 @@ Typowy tydzień = tydzień 7. Moduł `solver/miary.py`.
 
 | Miara | Wartość |
 | --- | ---: |
-| okienka studentów | 22 |
-| okienka prowadzących | 5 |
-| zajęcia po 17:00 | 14 |
-| zajęcia przed 9:00 | 5 |
+| okienka studentów | 17 |
+| okienka prowadzących | 9 |
+| zajęcia po 17:00 | 8 |
+| zajęcia przed 9:00 | 6 |
 | przeciążone dni | 0 |
-| niespełnione preferencje | 17 (z 36 prowadzących z preferencją) |
-| wykorzystanie sal | 83.5% |
+| niespełnione preferencje | 17 (z 35 prowadzących z preferencją) |
+| wykorzystanie sal | 83.7% |
 
 Jak liczymy miary tam, gdzie zasady zostawiają wybór:
 
@@ -71,14 +71,16 @@ więc nie są porównywalne z miarami wspólnymi.
 
 | Składnik | Waga | Wartość | Waga × wartość |
 | --- | ---: | ---: | ---: |
-| preferencja_dni | 5 | 57 | 285 |
-| okienka_studentow | 3 | 229 | 687 |
-| okienka_prowadzacych | 2 | 10 | 20 |
-| poza_godzinami | 1 | 305 | 305 |
+| preferencja_dni | 5 | 56 | 280 |
+| okienka_studentow | 3 | 216 | 648 |
+| okienka_prowadzacych | 2 | 55 | 110 |
+| poza_godzinami | 1 | 224 | 224 |
 | przeciazenie_dnia | 4 | 0 | 0 |
-| zla_wielkosc_sali | 1 | 2862 | 2862 |
-| **kara** | | | **4159** |
+| zla_wielkosc_sali | 1 | 2831 | 2831 |
+| **kara** | | | **4093** |
 
-Dolna granica kary udowodniona przez solver: 2744.
+Solver minimalizuje funkcję celu modelu CP-SAT z tymi samymi wagami, ale okienka i przeciążenie dnia liczy
+po dniu grupy lub prowadzącego łącznie ze wszystkich tygodni (razy 14), a nie w każdym tygodniu osobno.
+Dlatego jej wartość dla tego planu to 3363, a nie 4093; dolna granica funkcji celu udowodniona przez solver to 2743.
 
-Przebieg kary w czasie: `postep.csv` i wykres `koszt.svg`.
+Funkcja celu modelu w czasie działania: `postep.csv` i wykres `koszt.svg`.
