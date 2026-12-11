@@ -1,8 +1,8 @@
 {
- "polecenie": "python generuj.py --dane requirements/dane_planu.json --wynik 'wyniki\\eksperymenty\\okienka-x3\\ziarno-0\\plan.json' --limit 300.0 --ziarno 0 --workers 8 --waga okienka_studentow=9 --waga okienka_prowadzacych=6",
+ "polecenie": "python generuj.py --dane requirements/dane_planu.json --wynik wyniki/eksperymenty/okienka-x3/ziarno-0/plan.json --limit 300.0 --ziarno 0 --workers 8 --waga okienka_studentow=9 --waga okienka_prowadzacych=6",
  "dane": "dane_planu.json",
  "limit_s": 300.0,
- "czas_s": 285.3832254000008,
+ "czas_s": 285.172554106,
  "status": "FEASIBLE",
  "workers": 8,
  "ziarno": 0,
@@ -12,17 +12,22 @@
   "okienka_prowadzacych": 6,
   "poza_godzinami": 1,
   "przeciazenie_dnia": 4,
-  "zla_wielkosc_sali": 1
+  "zla_wielkosc_sali": 1,
+  "uwagi_prowadzacych": 1,
+  "uwagi_po_godzinie": 3
  },
- "dolna_granica": 2743.0,
+ "kara_modelu": 4152,
+ "dolna_granica": 2819.0,
  "sprzet": {
-  "procesor": "AMD Ryzen 5 7600 6-Core Processor",
+  "procesor": "AMD Ryzen 5 7600X 6-Core Processor",
   "rdzenie logiczne": "12",
-  "pamięć RAM": "31.1 GB",
-  "system": "Windows 10",
-  "Python": "3.14.0",
+  "pamięć RAM": "15.2 GB",
+  "system": "Linux 6.18.58.1-microsoft-standard-WSL2",
+  "Python": "3.12.15",
   "OR-Tools": "9.15.6755"
  },
+ "tylko_etap_1": false,
+ "czas_calkowity_s": 285.1896037239999,
  "naruszenia": {
   "1": 0,
   "2": 0,
@@ -36,22 +41,29 @@
   "10": 0
  },
  "miary": {
-  "okienka_studentow": 35,
-  "okienka_prowadzacych": 3,
-  "zajecia_po_17": 15,
-  "zajecia_przed_9": 4,
-  "przeciazone_dni": 1,
-  "niespelnione_preferencje": 21,
+  "okienka_studentow": 16,
+  "okienka_prowadzacych": 12,
+  "zajecia_po_17": 9,
+  "zajecia_przed_9": 8,
+  "przeciazone_dni": 0,
+  "niespelnione_preferencje": 16,
   "prowadzacy_z_preferencja": 35,
-  "wykorzystanie_sal_proc": 82.3
+  "wykorzystanie_sal_proc": 83.4
  },
- "kara": 6579,
+ "kara": 6072,
  "skladniki_kary": {
   "preferencja_dni": 59,
-  "okienka_studentow": 270,
-  "okienka_prowadzacych": 42,
-  "poza_godzinami": 369,
-  "przeciazenie_dnia": 39,
-  "zla_wielkosc_sali": 3077
- }
+  "okienka_studentow": 200,
+  "okienka_prowadzacych": 115,
+  "poza_godzinami": 270,
+  "przeciazenie_dnia": 34,
+  "zla_wielkosc_sali": 2881
+ },
+ "kara_uwag": 118,
+ "skladniki_kary_uwag": {
+  "uwagi_prowadzacych": 118,
+  "uwagi_po_godzinie": 0
+ },
+ "uwagi_spelnione_w_tygodniu_7": 8,
+ "uwagi_rozpoznane": 12
 }

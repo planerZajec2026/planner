@@ -2,7 +2,7 @@
  "polecenie": "python generuj.py --dane requirements/dane_planu.json --wynik wyniki/plan.json --limit 1800",
  "dane": "dane_planu.json",
  "limit_s": 1800.0,
- "czas_s": 1770.456791200002,
+ "czas_s": 1770.229920059,
  "status": "FEASIBLE",
  "workers": 8,
  "ziarno": 0,
@@ -12,18 +12,22 @@
   "okienka_prowadzacych": 2,
   "poza_godzinami": 1,
   "przeciazenie_dnia": 4,
-  "zla_wielkosc_sali": 1
+  "zla_wielkosc_sali": 1,
+  "uwagi_prowadzacych": 1,
+  "uwagi_po_godzinie": 3
  },
- "kara_modelu": 3363,
- "dolna_granica": 2743.0,
+ "kara_modelu": 3549,
+ "dolna_granica": 2820.0,
  "sprzet": {
-  "procesor": "AMD Ryzen 5 7600 6-Core Processor",
+  "procesor": "AMD Ryzen 5 7600X 6-Core Processor",
   "rdzenie logiczne": "12",
-  "pamięć RAM": "31.1 GB",
-  "system": "Windows 10",
-  "Python": "3.14.0",
+  "pamięć RAM": "15.2 GB",
+  "system": "Linux 6.18.58.1-microsoft-standard-WSL2",
+  "Python": "3.12.15",
   "OR-Tools": "9.15.6755"
  },
+ "tylko_etap_1": false,
+ "czas_calkowity_s": 1770.245802423,
  "naruszenia": {
   "1": 0,
   "2": 0,
@@ -38,21 +42,28 @@
  },
  "miary": {
   "okienka_studentow": 17,
-  "okienka_prowadzacych": 9,
+  "okienka_prowadzacych": 4,
   "zajecia_po_17": 8,
-  "zajecia_przed_9": 6,
+  "zajecia_przed_9": 3,
   "przeciazone_dni": 0,
-  "niespelnione_preferencje": 17,
-  "prowadzacy_z_preferencja": 35,
-  "wykorzystanie_sal_proc": 83.7
+  "niespelnione_preferencje": 14,
+  "prowadzacy_z_preferencja": 36,
+  "wykorzystanie_sal_proc": 83.2
  },
- "kara": 4093,
+ "kara": 4047,
  "skladniki_kary": {
   "preferencja_dni": 56,
-  "okienka_studentow": 216,
-  "okienka_prowadzacych": 55,
-  "poza_godzinami": 224,
+  "okienka_studentow": 180,
+  "okienka_prowadzacych": 38,
+  "poza_godzinami": 240,
   "przeciazenie_dnia": 0,
-  "zla_wielkosc_sali": 2831
- }
+  "zla_wielkosc_sali": 2911
+ },
+ "kara_uwag": 121,
+ "skladniki_kary_uwag": {
+  "uwagi_prowadzacych": 121,
+  "uwagi_po_godzinie": 0
+ },
+ "uwagi_spelnione_w_tygodniu_7": 7,
+ "uwagi_rozpoznane": 12
 }

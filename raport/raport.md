@@ -1,8 +1,8 @@
 # Generator planu zajęć: raport
 
-**Zespół:** Studenci zaoczni
-**Skład:** Mateusz Jaworski, Wojciech Jabłoński, Kuba Szczech
-**Repozytorium:** https://github.com/planerZajec2026/planner (tag `v1.0`)
+**Zespół:** Studenci zaoczni\
+**Skład:** Mateusz Jaworski, Wojciech Jabłoński, Kuba Szczech\
+**Repozytorium:** https://github.com/planerZajec2026/planner (tag `v1.0`)\
 **Aplikacja:** https://studia-planer.vercel.app
 
 ---
@@ -29,7 +29,7 @@ zaprzeczenie. Dla `wybrane_tygodnie` każdy dostępny tydzień ma zmienną logic
 `liczba_spotkan`.
 
 **Sale.** Dla zajęć bierzemy tylko sale z dozwolonym typem (albo z `dozwolone_sale`), wymaganym wyposażeniem
-i pojemnością ≥ `liczba_studentow + dodatkowi_studenci` (ograniczenia 6 i 7 z konstrukcji). Zmienne `x[zajęcia, sala]`
+i pojemnością co najmniej `liczba_studentow + dodatkowi_studenci` (ograniczenia 6 i 7 z konstrukcji). Zmienne `x[zajęcia, sala]`
 z więzem „dokładnie jedna”.
 
 **Kolizje (3, 4, 5).** Dwa spotkania nakładają się, gdy mają ten sam dzień, wspólny slot i wspólny tydzień. Dla każdego
@@ -91,59 +91,63 @@ z różnymi ziarnami.
 
 ## 3. Eksperymenty
 
-**Sprzęt** (wszystkie przebiegi): AMD Ryzen 5 7600 (6 rdzeni, 12 wątków), 31 GB RAM, Windows 10, Python 3.14,
-OR-Tools 9.15.
+**Sprzęt** (wszystkie przebiegi): AMD Ryzen 5 7600X (6 rdzeni, 12 wątków), kontener Docker
+`python:3.12-slim` (Linux w WSL2, 15 GB RAM), Python 3.12, OR-Tools 9.15.
 
 ### Wynik dla `dane_planu.json`
 
 `python generuj.py --dane requirements/dane_planu.json --wynik wyniki/plan.json --limit 1800` (8 wątków, ziarno 0),
-jedno uruchomienie; pełne liczby w `wyniki/wyniki.md`. Plan zapisany po 1770,5 s.
+jedno uruchomienie; pełne liczby w `wyniki/wyniki.md`. Plan zapisany po 1770,2 s.
 
 **Sprawdzenie poprawności:** 0 naruszeń każdego z ograniczeń 1–10.
 
 | Wspólna miara jakości (tydzień 7) | Wartość |
 | --- | ---: |
 | okienka studentów | 17 |
-| okienka prowadzących | 9 |
+| okienka prowadzących | 4 |
 | zajęcia po 17:00 | 8 |
-| zajęcia przed 9:00 | 6 |
+| zajęcia przed 9:00 | 3 |
 | przeciążone dni | 0 |
-| niespełnione preferencje | 17 z 35 |
-| wykorzystanie sal | 83,7% |
+| niespełnione preferencje | 14 z 36 |
+| wykorzystanie sal | 83,2% |
 
 | Składnik naszej kary (14 tygodni) | Waga | Wartość | Waga × wartość |
 | --- | ---: | ---: | ---: |
 | preferencja dni | 5 | 56 | 280 |
-| okienka studentów | 3 | 216 | 648 |
-| okienka prowadzących | 2 | 55 | 110 |
-| zajęcia przed 9:00 i po 17:00 | 1 | 224 | 224 |
+| okienka studentów | 3 | 180 | 540 |
+| okienka prowadzących | 2 | 38 | 76 |
+| zajęcia przed 9:00 i po 17:00 | 1 | 240 | 240 |
 | przeciążenie dnia | 4 | 0 | 0 |
-| za duża sala | 1 | 2831 | 2831 |
-| **kara** | | | **4093** |
+| za duża sala | 1 | 2911 | 2911 |
+| **kara** | | | **4047** |
 
-Funkcja celu modelu dla tego planu wynosi 3363, a udowodniona dolna granica 2743, więc do optimum modelu zostaje
-co najwyżej ok. 18%. Największy składnik kary to „za duża sala” (2831 z 4093).
+Do tego kara za uwagi prowadzących: 121 (waga 1, kara za „bez zajęć po 17:00” z wagą 3 wynosi 0). W tygodniu 7
+spełnionych jest 7 z 12 rozpoznanych uwag: częściowo niespełnione są dwie prośby o budynek A (P07: 2 spotkania, P38: 4 spotkania
+w innym budynku) i trzy prośby o porę dnia (P12, P22, P50: po jednym slocie). Uwaga P37 (bez zajęć po 17:00), z większą wagą, jest spełniona.
 
-**Funkcja celu w czasie działania** (`wyniki/koszt.svg`, dane w `wyniki/postep.csv`). TODO wstawić wykres.
+Funkcja celu modelu dla tego planu wynosi 3549, a udowodniona dolna granica 2820, więc do optimum modelu zostaje
+co najwyżej ok. 21%. Największy składnik kary to „za duża sala” (2911 z 4047).
+
+![Funkcja celu modelu w czasie działania (`wyniki/koszt.svg`, dane w `wyniki/postep.csv`).](img/koszt.png){width=80%}
 
 | Czas od uruchomienia | 60 s | 300 s | 600 s | 1200 s | 1800 s |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| funkcja celu modelu | 12 710 | 3 935 | 3 799 | 3 455 | 3 363 |
+| funkcja celu modelu | 6 675 | 3 781 | 3 729 | 3 590 | 3 549 |
 
-Etap 1 daje plan bez naruszeń po ok. 1,3 s. Pierwsze rozwiązanie etapu 2 pojawia się po ok. 55 s (prawdopodobnie
-presolve dużego modelu z funkcją celu), potem funkcja celu szybko spada: po 5 minutach wynosi 3935, a dalsze 25 minut
-obniża ją jeszcze o ok. 15%. Zdarzają się kilkuminutowe przerwy bez poprawy, po których solver znów znajduje lepszy plan.
+Etap 1 daje plan bez naruszeń po ok. 0,7 s. Pierwsze rozwiązanie etapu 2 pojawia się po ok. 37 s (prawdopodobnie
+presolve dużego modelu z funkcją celu), potem funkcja celu szybko spada: po 5 minutach wynosi 3781, a dalsze 25 minut
+obniża ją jeszcze o ok. 6%. Zdarzają się kilkuminutowe przerwy bez poprawy, po których solver znów znajduje lepszy plan.
 
 ### Porównanie ustawień
 
 `python -m solver.eksperymenty --dane requirements/dane_planu.json --limit 300 --powtorzenia 3`: trzy ustawienia,
 każde 3 razy (ziarna 0, 1, 2), limit 300 s. Średnia (min–max); tabela w `wyniki/eksperymenty/podsumowanie.md`.
 
-| Ustawienie | Naruszenia | Kara | Okienka stud. | Okienka prow. | Po 17:00 | Przed 9:00 | Przeciąż. dni | Niespeł. pref. | Wykorz. sal |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 8 wątków | 0 | 4710 (4494–4818) | 23,7 | 11,0 | 14,3 | 9,3 | 3,0 | 16,0 | 83,4% |
-| 1 wątek | 0 | 11 199 (9094–13 948) | 139,7 | 47,0 | 26,7 | 24,3 | 5,0 | 13,3 | 81,3% |
-| wagi okienek ×3 | 0 | 5663* | 19,3 | 2,7 | 18,0 | 5,3 | 0,3 | 17,7 | 82,9% |
+| Ustawienie | Narusz. | Kara (min–max) | Okienka stud. | Okienka prow. | Po 17:00 | Przed 9:00 | Przeciąż. dni | Niespeł. pref. | Wykorz. sal |
+| ------------- | ----: | ----------------: | -----: | -----: | -----: | -----: | -----: | -----: | -----: |
+| 8 wątków | 0 | 4252 (4084–4350) | 20,7 | 4,3 | 15,0 | 9,0 | 1,0 | 16,7 | 83,4% |
+| 1 wątek | 0 | 11 856 (9450–14 590) | 156,3 | 48,0 | 35,3 | 25,3 | 5,0 | 17,7 | 78,6% |
+| wagi okienek ×3 | 0 | 5632* | 16,0 | 4,0 | 15,7 | 6,7 | 0,0 | 16,7 | 83,3% |
 
 \* inne wagi, więc kara nie jest porównywalna z pozostałymi; porównujemy wspólne miary.
 
@@ -151,34 +155,36 @@ Wnioski:
 
 - Wszystkie przebiegi dają plan bez naruszeń twardych, także jednowątkowy.
 - Równoległe portfolio CP-SAT (8 wątków) daje w tym samym czasie ok. 2,4 raza mniejszą karę niż 1 wątek i lepsze
-  wszystkie miary poza preferencjami dni. Rozrzut między ziarnami przy 1 wątku jest duży (9094–13 948).
-- Trzy razy większe wagi okienek prawie usuwają okienka prowadzących (11,0 → 2,7) i przeciążone dni (3,0 → 0,3),
-  kosztem większej liczby zajęć po 17:00 (14,3 → 18,0) i nieco większej liczby niespełnionych preferencji.
-- 1800 s zamiast 300 s (8 wątków, ziarno 0) obniża karę z 4818 do 4093.
-- Ten sam `random_seed` nie daje identycznego wyniku przy 8 wątkach: pierwszy przebieg 1800 s z tymi samymi
-  ustawieniami dał karę 4159, drugi 4093.
+  wszystkie miary. Rozrzut między ziarnami przy 1 wątku jest duży (9450–14 590).
+- Trzy razy większe wagi okienek zmniejszają okienka studentów (20,7 → 16,0, przy 8 wątkach od 10 do 37 zależnie od
+  ziarna) i usuwają przeciążone dni (1,0 → 0), a przy tym zmniejszają liczbę zajęć przed 9:00 (9,0 → 6,7). Okienka
+  prowadzących zostają podobne (4,3 → 4,0).
+- 1800 s zamiast 300 s (8 wątków, ziarno 0) obniża karę z 4084 do 4047, ale okienka studentów w tygodniu 7 rosną z 10 do 17:
+  dłuższy przebieg poprawia sumę po 14 tygodniach, nie miarę w tygodniu 7.
+- Ten sam `random_seed` nie daje identycznego wyniku przy 8 wątkach, bo wątki portfolio współdzielą rozwiązania
+  w kolejności zależnej od czasu.
 
 ## 4. Architektura
 
 ```
              dane_planu.json / .xlsx
-                     │
-     ┌───────────────┴──────────────────┐
-     │                                  │
-     ▼                                  ▼
+                     |
+     +---------------+------------------+
+     |                                  |
+     v                                  v
  generuj.py  (wiersz poleceń)       Interfejs Next.js (Vercel)
-     │                                  │  /import: wczytanie danych do bazy
-     ▼                                  ▼
- solver/data.py ── wczytanie        Supabase (Postgres): dane, plan_zajec,
-     │                                  generation_jobs (kolejka zadań)
-     ▼                                  │
- solver/model.py ── CP-SAT              ▼
-     │  etap 1 → zapis planu         solver/worker.py (GitHub Actions / Docker):
-     │  etap 2 → lepsze plany          bierze zadanie, woła solver/model.py,
-     ▼                                  zapisuje plan i postęp w bazie
- solver/validator.py ── ograniczenia 1–10, kara      │
- solver/miary.py ── wspólne miary                     ▼
- solver/eksport.py, wyniki.py ── plan.html,      /plan, /harmonogram, /plan/edycja:
+     |                                  |  /import: wczytanie danych do bazy
+     v                                  v
+ solver/data.py -- wczytanie        Supabase (Postgres): dane, plan_zajec,
+     |                                  generation_jobs (kolejka zadań)
+     v                                  |
+ solver/model.py -- CP-SAT              v
+     |  etap 1 -> zapis planu         solver/worker.py (GitHub Actions / Docker):
+     |  etap 2 -> lepsze plany          bierze zadanie, woła solver/model.py,
+     v                                  zapisuje plan i postęp w bazie
+ solver/validator.py -- ograniczenia 1–10, kara      |
+ solver/miary.py -- wspólne miary                     v
+ solver/eksport.py, wyniki.py -- plan.html,      /plan, /harmonogram, /plan/edycja:
                        wyniki.md, koszt.svg       widoki, ręczna edycja, eksport xlsx
 ```
 
@@ -189,17 +195,30 @@ z interfejsu i postęp liczenia). Generator z wiersza poleceń nie korzysta z ba
 
 ## 5. Interfejs
 
-TODO zrzuty ekranu z https://studia-planer.vercel.app:
+Interfejs działa pod adresem https://studia-planer.vercel.app. Widoki:
 
-- `/import`: wczytanie `dane_planu.json` / `.xlsx`,
-- `/generator`: uruchomienie generatora (limit, wagi), postęp etapów, kara i lista problemów planu,
-- `/plan`: tabela i kalendarz tygodnia z filtrami rocznik, grupa, prowadzący, sala, dzień i tydzień; eksport xlsx,
-- `/plan/edycja`: ręczne przenoszenie zajęć na inny termin lub salę z podglądem naruszeń i zmiany kary,
-- `/harmonogram`, `/harmonogram-prowadzacych`: kalendarze grupy i prowadzącego.
+- `/import`: wczytanie `dane_planu.json` / `.xlsx` do bazy,
+- `/generator`: uruchomienie generatora (limit, wagi), postęp etapów, kara i lista miejsc, które ją podnoszą,
+- `/plan`: tabela i kalendarz tygodnia z filtrami rocznik, grupa, prowadzący, sala, dzień i tydzień; eksport xlsx i JSON,
+- `/plan/edycja`: ręczne przenoszenie zajęć na inny termin lub salę z podglądem konfliktów i zmiany kary,
+- `/harmonogram`, `/harmonogram-prowadzacych`: kalendarze grupy i prowadzącego w wybranym tygodniu.
+
+Zrzuty pokazują plan zapisany w bazie aplikacji (wygenerowany z interfejsu i poprawiony ręcznie), a nie plan
+z `wyniki/`. Czytelny eksport planu z `wyniki/` (widoki rocznika, prowadzącego i sali) jest w `wyniki/plan.html`.
+
+![Generator: parametry, wynik zadania i składniki kary.](img/generator.png){width=72%}
+
+![Plan zajęć: tabela z filtrami i eksportem.](img/plan.png){width=72%}
+
+![Harmonogram grupy INF1-R1-G1 w wybranym tygodniu.](img/harmonogram.png){width=72%}
+
+![Harmonogram prowadzącego.](img/harmonogram-prowadzacych.png){width=72%}
+
+![Edycja planu: przeciąganie zajęć na siatce tygodnia z kontrolą konfliktów.](img/edycja.png){width=72%}
 
 ## 6. Ograniczenia i wnioski
 
-- Solver nie dowodzi optymalności: po 30 minutach funkcja celu (3363) jest o ok. 18% nad dolną granicą (2743).
+- Solver nie dowodzi optymalności: po 30 minutach funkcja celu (3549) jest o ok. 26% nad dolną granicą (2820).
 - Funkcja celu w modelu liczy okienka i przeciążenie po dniu niezależnie od tygodnia (suma zajęć ze wszystkich
   tygodni), a walidator w każdym tygodniu osobno. Dla zajęć co 2 tygodnie model może więc widzieć okienko, którego
   w danym tygodniu nie ma, i odwrotnie.
