@@ -57,8 +57,30 @@ def test_pelny_przebieg(tmp_path):
     assert kod == 0
     assert {p.zajecia_id for p in wczytaj_plan(plan_json)} == {"Z1", "Z2"}
     katalog = plan_json.parent
-    assert {"plan.json", "plan.html", "wyniki.md", "postep.csv", "koszt.svg"} <= {p.name for p in katalog.iterdir()}
+    assert {"plan.json", "plan.html", "wyniki.md", "wyniki.json", "postep.csv", "koszt.svg"} <= {p.name for p in katalog.iterdir()}
     md = (katalog / "wyniki.md").read_text(encoding="utf-8")
     assert "| 5. kolizje studentów | 0 |" in md
     assert "| **razem** | **0** |" in md
     assert "okienka studentów" in md
+    podsumowanie = json.loads((katalog / "wyniki.json").read_text(encoding="utf-8"))
+    assert set(podsumowanie["naruszenia"].values()) == {0}
+    assert podsumowanie["miary"]["wykorzystanie_sal_proc"] > 0
+
+
+def test_eksperymenty_daja_tabele_porownawcza(tmp_path):
+    pytest.importorskip("ortools")
+    from solver.eksperymenty import main as eksperymenty
+
+    sciezka_danych = tmp_path / "dane.json"
+    sciezka_danych.write_text(json.dumps(mini_slownik()), encoding="utf-8")
+    katalog = tmp_path / "eksp"
+
+    eksperymenty(
+        ["--dane", str(sciezka_danych), "--limit", "5", "--powtorzenia", "2", "--katalog", str(katalog),
+         "--ustawienia", "1-watek"]
+    )
+
+    tabela = (katalog / "podsumowanie.md").read_text(encoding="utf-8")
+    wiersz = next(w for w in tabela.splitlines() if w.startswith("| 1-watek"))
+    assert wiersz.split("|")[2:4] == [" 2 ", " 0 "]  # dwa powtórzenia, zero naruszeń
+    assert "8-watkow |" not in tabela  # nieuruchomione ustawienia nie trafiają do tabeli

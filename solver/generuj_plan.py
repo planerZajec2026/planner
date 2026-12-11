@@ -4,19 +4,21 @@ Bez interfejsu, bez pytań i bez internetu. Limit czasu obejmuje cały program: 
 solver i zapis wyników; z limitu odejmujemy zapas na walidację i zapis. Plan startowy (etap 1, bez naruszeń twardych)
 trafia do pliku od razu, a lepszy plan z etapu 2 go nadpisuje, więc przerwany program i tak zostawia poprawny plan.
 
-Obok planu (albo w katalogu z --raport) powstają: wyniki.md, <plan>.html (widoki rocznik / prowadzący / sala),
-postep.csv i koszt.svg (kara w czasie działania).
+Obok planu (albo w katalogu z --raport) powstają: wyniki.md (te same liczby w wyniki.json), <plan>.html
+(widoki rocznik / prowadzący / sala), postep.csv i koszt.svg (kara w czasie działania).
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import json
 import os
 import shlex
 import sys
 import threading
 import time
+from dataclasses import asdict
 from pathlib import Path
 
 from .data import wczytaj
@@ -112,6 +114,14 @@ def main(argv: list[str] | None = None) -> int:
         sprzet=sprzet(),
     )
     (katalog / "wyniki.md").write_text(markdown(raport, miary, przebieg), encoding="utf-8")
+    podsumowanie = {
+        **asdict(przebieg),
+        "naruszenia": {str(n): raport.liczba_wg_ograniczenia().get(n, 0) for n in range(1, 11)},
+        "miary": asdict(miary),
+        "kara": raport.wynik_miekkich,
+        "skladniki_kary": raport.miekkie,
+    }
+    (katalog / "wyniki.json").write_text(json.dumps(podsumowanie, ensure_ascii=False, indent=1), encoding="utf-8")
     (katalog / f"{sciezka_planu.stem}.html").write_text(
         html_planu(dane, wynik.plan, f"Plan zajęć ({Path(args.dane).name})"), encoding="utf-8"
     )

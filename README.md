@@ -85,6 +85,12 @@ Obok planu (albo w katalogu `--raport KATALOG`) program zapisuje:
 Dodatkowe argumenty (do eksperymentów): `--workers N` (wątki solvera, domyślnie min(8, liczba rdzeni)),
 `--ziarno N` (`random_seed`, domyślnie 0), `--waga NAZWA=WARTOSC` (zmiana wagi, można powtarzać), `--log` (log CP-SAT).
 
+Porównanie ustawień do raportu (każde ustawienie z kilkoma ziarnami, tabela w `wyniki/eksperymenty/podsumowanie.md`):
+
+```bash
+python -m solver.eksperymenty --dane requirements/dane_planu.json --limit 300 --powtorzenia 3
+```
+
 Ten sam program w Dockerze (obraz z [`solver/Dockerfile`](solver/Dockerfile), repozytorium montowane jako katalog
 roboczy):
 
