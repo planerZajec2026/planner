@@ -137,7 +137,9 @@ def html_planu(dane: Dane, plan: list[Przydzial], tytul: str = "Plan zajęć") -
 
 
 def svg_kosztu(punkty: list[tuple[float, int, int | None]], szer: int = 760, wys: int = 380) -> str:
-    """Wykres schodkowy kary (i dolnej granicy) od czasu działania programu. punkty: (sekunda, kara, dolna_granica)."""
+    """Wykres schodkowy funkcji celu modelu (i dolnej granicy) od czasu działania programu.
+
+    punkty: (sekunda, wartość funkcji celu, dolna granica), tak jak zgłasza je solver w etapie optymalizacji."""
     lewy, prawy, gora, dol = 70, 20, 30, 50
     if not punkty:
         return (
@@ -178,9 +180,9 @@ def svg_kosztu(punkty: list[tuple[float, int, int | None]], szer: int = 760, wys
         "<rect width='100%' height='100%' fill='#fff'/>" + "".join(osie)
         + f"<polyline fill='none' stroke='#2f6fdb' stroke-width='2' points='{schodki(kara)}'/>"
         + (f"<polyline fill='none' stroke='#999' stroke-dasharray='4 3' points='{schodki(granica)}'/>" if granica else "")
-        + f"<text x='{lewy}' y='18' font-weight='bold'>Kara za ograniczenia miękkie w czasie działania</text>"
+        + f"<text x='{lewy}' y='18' font-weight='bold'>Funkcja celu modelu CP-SAT w czasie działania</text>"
         f"<text x='{(szer + lewy) / 2}' y='{wys - 10}' text-anchor='middle'>czas od uruchomienia [s]</text>"
-        f"<text x='{szer - prawy}' y='18' text-anchor='end' fill='#2f6fdb'>kara</text>"
-        f"<text x='{szer - prawy - 50}' y='18' text-anchor='end' fill='#999'>dolna granica</text>"
+        f"<text x='{szer - prawy}' y='18' text-anchor='end' fill='#2f6fdb'>funkcja celu</text>"
+        f"<text x='{szer - prawy - 90}' y='18' text-anchor='end' fill='#999'>dolna granica</text>"
         "</svg>"
     )

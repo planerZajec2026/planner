@@ -36,6 +36,7 @@ class Przebieg:
     workers: int
     ziarno: int
     wagi: dict[str, int]
+    kara_modelu: int | None = None
     dolna_granica: float | None = None
     sprzet: dict[str, str] = field(default_factory=dict)
 
@@ -182,10 +183,17 @@ def markdown(raport: Raport, miary: Miary, przebieg: Przebieg) -> str:
         f"| **kara** | | | **{raport.wynik_miekkich}** |",
         "",
     ]
-    if przebieg.dolna_granica is not None:
+    if przebieg.kara_modelu is not None:
         w += [
-            f"Dolna granica kary udowodniona przez solver: {przebieg.dolna_granica:.0f}.",
+            "Solver minimalizuje funkcję celu modelu CP-SAT z tymi samymi wagami, ale okienka i przeciążenie dnia liczy",
+            "po dniu grupy lub prowadzącego łącznie ze wszystkich tygodni (razy 14), a nie w każdym tygodniu osobno.",
+            f"Dlatego jej wartość dla tego planu to {przebieg.kara_modelu}, a nie {raport.wynik_miekkich}"
+            + (
+                f"; dolna granica funkcji celu udowodniona przez solver to {przebieg.dolna_granica:.0f}."
+                if przebieg.dolna_granica is not None
+                else "."
+            ),
             "",
         ]
-    w += ["Przebieg kary w czasie: `postep.csv` i wykres `koszt.svg`.", ""]
+    w += ["Funkcja celu modelu w czasie działania: `postep.csv` i wykres `koszt.svg`.", ""]
     return "\n".join(w)

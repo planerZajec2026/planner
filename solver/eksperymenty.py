@@ -46,6 +46,7 @@ def podsumowanie(katalog: Path, limit: float) -> str:
         "# Porównanie ustawień generatora",
         "",
         f"Limit czasu {limit:.0f} s na uruchomienie. Wartości: średnia (min–max) z powtórzeń o różnych ziarnach.",
+        "Kara wg walidatora (wyniki.md); dolna granica dotyczy funkcji celu modelu CP-SAT, liczonej trochę inaczej.",
         "Kary z różnymi wagami nie są porównywalne, wspólne miary jakości tak.",
         "",
         "| Ustawienie | Powtórzenia | Naruszenia | Kara | Dolna granica | Czas [s] | "

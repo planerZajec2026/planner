@@ -110,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
         workers=args.workers,
         ziarno=args.ziarno,
         wagi=wagi,
+        kara_modelu=wynik.cel,
         dolna_granica=wynik.dolna_granica,
         sprzet=sprzet(),
     )
