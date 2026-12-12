@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import combinations
 from pathlib import Path
 
@@ -56,6 +56,7 @@ class Sala:
     pojemnosc: int | None  # brak dla części sal niedostępnych do planowania
     wyposazenie: frozenset[str]
     dostepna: bool
+    budynek: str | None = None
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,8 @@ class Dane:
     preferencje: dict[str, str]
     kalendarz: tuple[DzienKalendarza, ...]
     kolizje_podane: frozenset[frozenset[str]]
+    # dezyderaty_ogolne.inne_uwagi: tekst prośby prowadzącego (ograniczenia miękkie, zob. solver/uwagi.py).
+    inne_uwagi: dict[str, str] = field(default_factory=dict)
 
     def koliduja(self, a: str, b: str) -> bool:
         """Czy grupy mają wspólnego studenta (grupa koliduje sama ze sobą)."""
@@ -169,6 +172,7 @@ def z_slownika(d: dict) -> Dane:
             pojemnosc=r["pojemnosc"],
             wyposazenie=frozenset(r.get("wyposazenie") or ()),
             dostepna=bool(r["dostepna_do_planowania"]),
+            budynek=r.get("budynek"),
         )
         for r in d["sale"]
     }
@@ -227,4 +231,7 @@ def z_slownika(d: dict) -> Dane:
             for r in d["kalendarz"]
         ),
         kolizje_podane=kolizje_podane,
+        inne_uwagi={
+            r["prowadzacy"]: r["inne_uwagi"].strip() for r in d["dezyderaty_ogolne"] if (r.get("inne_uwagi") or "").strip()
+        },
     )

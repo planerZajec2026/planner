@@ -25,7 +25,9 @@ Plan układa solver **OR-Tools CP-SAT** w dwóch etapach:
    Powiązania `rozne_dni` i `ten_sam_termin` są ograniczeniami równości i różności. Etap trwa zwykle około sekundy.
 2. **Optymalizacja.** Plan z etapu 1 jest podpowiedzią startową, a solver do końca limitu czasu minimalizuje karę
    za ograniczenia miękkie: preferencje `skumulowane` / `nieskumulowane`, okienka studentów i prowadzących, zajęcia
-   przed 9:00 i po 17:00, dni ponad 8 slotów i za duże sale. Wagi są w [`solver/weights.py`](solver/weights.py).
+   przed 9:00 i po 17:00, dni ponad 8 slotów, za duże sale oraz uwagi prowadzących z `dezyderaty_ogolne.inne_uwagi`
+   (budynek, wolny dzień, pora dnia, długość przerwy, brak zajęć po danej godzinie;
+   [`solver/uwagi.py`](solver/uwagi.py)). Wagi są w [`solver/weights.py`](solver/weights.py).
 
 Niezależny walidator ([`solver/validator.py`](solver/validator.py)) sprawdza gotowy plan bez użycia modelu solvera
 i liczy naruszenia każdego ograniczenia 1–10. Wspólne miary jakości z zasad oddania liczy
@@ -40,16 +42,54 @@ i liczy naruszenia każdego ograniczenia 1–10. Wspólne miary jakości z zasad
 
 ## Instalacja
 
+Polecenia po kolei, na nowym komputerze.
+
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/planerZajec2026/planner.git
+cd planner
+git checkout v1.0
+
+python --version                  # musi być 3.12 lub nowszy
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r solver/requirements.txt -r solver/requirements-dev.txt
+
+python generuj.py --dane requirements/dane_planu.json --wynik wyniki/plan.json --limit 300
+```
+
+**Linux / macOS:**
+
 ```bash
 git clone https://github.com/planerZajec2026/planner.git
 cd planner
 git checkout v1.0
 
-python -m venv .venv
-# Windows (PowerShell):  .venv\Scripts\Activate.ps1
-# Linux / macOS:         source .venv/bin/activate
-pip install -r solver/requirements.txt -r solver/requirements-dev.txt
+python3 --version                 # musi być 3.12 lub nowszy
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r solver/requirements.txt -r solver/requirements-dev.txt
+
+python generuj.py --dane requirements/dane_planu.json --wynik wyniki/plan.json --limit 300
 ```
+
+Ostatnie polecenie to krótki test (5 minut). Pełne uruchomienie opisuje następny rozdział.
+
+Typowe problemy:
+
+- **`Fatal error in launcher: Unable to create process using ...`** przy `pip`: folder `.venv` został skopiowany
+  z innego miejsca albo innego komputera. Środowiska wirtualnego nie da się przenieść, trzeba je utworzyć od nowa:
+  `deactivate`, `Remove-Item -Recurse -Force .venv` (Linux / macOS: `rm -rf .venv`) i znów kroki od `python -m venv`.
+  Przy kopiowaniu projektu pomijaj `.venv` (i `node_modules`).
+- **`ModuleNotFoundError: No module named 'ortools'`**: pakiety nie są zainstalowane w aktywnym środowisku. Aktywuj
+  `.venv` i uruchom `python -m pip install ...` jak wyżej. `python -m pip` zamiast samego `pip` zawsze instaluje do
+  Pythona, który jest aktywny.
+- **PowerShell nie pozwala uruchomić `Activate.ps1`** (pytanie o niezaufanego wydawcę albo błąd o wyłączonych
+  skryptach): odpowiedz `R` (raz) lub `A` (zawsze), albo raz wykonaj
+  `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- **`FileNotFoundError: ... 'DANE.json'`**: `DANE.json` to tylko nazwa przykładowa. Dane z repozytorium leżą w
+  `requirements/dane_planu.json`.
 
 ## Uruchomienie systemu
 
@@ -204,8 +244,5 @@ Konfigurację, wycofywanie zmian i zasady bezpieczeństwa opisuje [docs/wdrozeni
 
 ## Zespół
 
-<!-- TODO: uzupełnić imiona i nazwiska członków zespołu oraz nazwę zespołu -->
-
-| Osoba | Zakres pracy |
-| --- | --- |
-| … | … |
+**Studenci zaoczni**: Mateusz Jaworski, Wojciech Jabłoński, Kuba Szczech. Podział pracy opisuje rozdział 7 raportu
+([`raport/raport.pdf`](raport/raport.pdf)).

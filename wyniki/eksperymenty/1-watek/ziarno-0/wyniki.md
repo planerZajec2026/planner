@@ -2,21 +2,22 @@
 
 Plik wygenerował `generuj.py` (wszystkie liczby poniżej policzył kod, nie ręczna kontrola).
 
-- polecenie: `python generuj.py --dane requirements/dane_planu.json --wynik 'wyniki\eksperymenty\1-watek\ziarno-0\plan.json' --limit 300.0 --ziarno 0 --workers 1`
+- polecenie: `python generuj.py --dane requirements/dane_planu.json --wynik wyniki/eksperymenty/1-watek/ziarno-0/plan.json --limit 300.0 --ziarno 0 --workers 1`
 - dane: `dane_planu.json`
 - status solvera: FEASIBLE
 - czas generowania: 285.1 s (limit 300 s), od uruchomienia do zapisu planu
+- czas całkowity: 285.1 s, razem z walidacją, eksportem i zapisem wyników
 - solver: OR-Tools CP-SAT, 1 wątków, ziarno losowe 0
 
 ## Sprzęt
 
 | Parametr | Wartość |
 | --- | --- |
-| procesor | AMD Ryzen 5 7600 6-Core Processor |
+| procesor | AMD Ryzen 5 7600X 6-Core Processor |
 | rdzenie logiczne | 12 |
-| pamięć RAM | 31.1 GB |
-| system | Windows 10 |
-| Python | 3.14.0 |
+| pamięć RAM | 15.2 GB |
+| system | Linux 6.18.58.1-microsoft-standard-WSL2 |
+| Python | 3.12.15 |
 | OR-Tools | 9.15.6755 |
 
 ## Sprawdzenie poprawności
@@ -44,13 +45,13 @@ Typowy tydzień = tydzień 7. Moduł `solver/miary.py`.
 
 | Miara | Wartość |
 | --- | ---: |
-| okienka studentów | 126 |
-| okienka prowadzących | 40 |
-| zajęcia po 17:00 | 28 |
-| zajęcia przed 9:00 | 25 |
+| okienka studentów | 80 |
+| okienka prowadzących | 39 |
+| zajęcia po 17:00 | 31 |
+| zajęcia przed 9:00 | 20 |
 | przeciążone dni | 4 |
-| niespełnione preferencje | 13 (z 35 prowadzących z preferencją) |
-| wykorzystanie sal | 82.1% |
+| niespełnione preferencje | 17 (z 35 prowadzących z preferencją) |
+| wykorzystanie sal | 79.9% |
 
 Jak liczymy miary tam, gdzie zasady zostawiają wybór:
 
@@ -71,14 +72,48 @@ więc nie są porównywalne z miarami wspólnymi.
 
 | Składnik | Waga | Wartość | Waga × wartość |
 | --- | ---: | ---: | ---: |
-| preferencja_dni | 5 | 47 | 235 |
-| okienka_studentow | 3 | 1485 | 4455 |
-| okienka_prowadzacych | 2 | 700 | 1400 |
-| poza_godzinami | 1 | 1006 | 1006 |
-| przeciazenie_dnia | 4 | 90 | 360 |
-| zla_wielkosc_sali | 1 | 3100 | 3100 |
-| **kara** | | | **10556** |
+| preferencja_dni | 5 | 63 | 315 |
+| okienka_studentow | 3 | 1008 | 3024 |
+| okienka_prowadzacych | 2 | 516 | 1032 |
+| poza_godzinami | 1 | 953 | 953 |
+| przeciazenie_dnia | 4 | 158 | 632 |
+| zla_wielkosc_sali | 1 | 3494 | 3494 |
+| **kara** | | | **9450** |
 
-Dolna granica kary udowodniona przez solver: 2633.
+Solver minimalizuje funkcję celu modelu CP-SAT z tymi samymi wagami i z karą za uwagi prowadzących, ale okienka
+i przeciążenie dnia liczy po dniu grupy lub prowadzącego łącznie ze wszystkich tygodni (razy 14), a nie w każdym
+tygodniu osobno. Dlatego jej wartość dla tego planu to 15403, a nie 9450 + 295; dolna granica funkcji celu udowodniona przez solver to 2709.
 
-Przebieg kary w czasie: `postep.csv` i wykres `koszt.svg`.
+## Uwagi prowadzących (`inne_uwagi`)
+
+Uwagi z `dezyderaty_ogolne.inne_uwagi` to prośby, więc są ograniczeniami miękkimi (`solver/uwagi.py`).
+W tygodniu 7 spełnionych jest 5 z 12 rozpoznanych uwag.
+
+| Prowadzący | Uwaga | Jak ją rozumiemy | Kara w tygodniu 7 |
+| --- | --- | --- | ---: |
+| P07 | Proszę o zajęcia w budynku A, jeśli to możliwe | sale w budynku A | 1 |
+| P10 | Proszę o jeden dzień w tygodniu bez zajęć | co najmniej jeden dzień tygodnia bez zajęć | 0 (spełniona) |
+| P12 | Wolę zajęcia w godzinach popołudniowych | zajęcia od slotu 6 (od 13:15) | 5 |
+| P21 | Proszę o przerwę między zajęciami nie dłuższą niż 2 godziny | najwyżej 1 pusty slot między zajęciami w dniu (przerwa ≤ 2 h) | 0 (spełniona) |
+| P22 | Wolę zajęcia w godzinach porannych | zajęcia w slotach 1-5 (do 13:00) | 2 |
+| P27 | Wolę zajęcia w godzinach porannych | zajęcia w slotach 1-5 (do 13:00) | 2 |
+| P32 | Proszę o zajęcia w budynku A, jeśli to możliwe | sale w budynku A | 0 (spełniona) |
+| P37 | Proszę nie planować zajęć po 17:00 | bez zajęć od slotu 10 | 0 (spełniona) |
+| P38 | Proszę o zajęcia w budynku A, jeśli to możliwe | sale w budynku A | 4 |
+| P45 | Wolę zajęcia w godzinach porannych | zajęcia w slotach 1-5 (do 13:00) | 1 |
+| P47 | Proszę o jeden dzień w tygodniu bez zajęć | co najmniej jeden dzień tygodnia bez zajęć | 0 (spełniona) |
+| P50 | Wolę zajęcia w godzinach popołudniowych | zajęcia od slotu 6 (od 13:15) | 8 |
+
+Kara w tygodniu 7: spotkania w innym budynku, sloty o niechcianej porze, pusty slot przerwy ponad limit albo 1,
+gdy prowadzący ma zajęcia we wszystkie dni tygodnia. W całym semestrze (suma po 14 tygodniach):
+
+| Składnik | Waga | Wartość | Waga × wartość |
+| --- | ---: | ---: | ---: |
+| uwagi_prowadzacych | 1 | 295 | 295 |
+| uwagi_po_godzinie | 3 | 0 | 0 |
+| **kara za uwagi** | | | **295** |
+
+Kara za uwagi jest w funkcji celu solvera, ale nie w karze z poprzedniej tabeli, bo tę samą karę liczy web
+(edycja planu), który uwag nie zna.
+
+Funkcja celu modelu w czasie działania: `postep.csv` i wykres `koszt.svg`.

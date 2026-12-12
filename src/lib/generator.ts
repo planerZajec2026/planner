@@ -20,6 +20,8 @@ export const WAGI: Waga[] = [
   { klucz: "poza_godzinami", label: "Godziny skrajne", opis: "Zajęcia przed 9:00 i po 17:00.", domyslna: 1 },
   { klucz: "przeciazenie_dnia", label: "Przeciążenie dnia", opis: "Sloty grupy w dniu ponad limit 8.", domyslna: 4 },
   { klucz: "zla_wielkosc_sali", label: "Wielkość sali", opis: "Sala niepotrzebnie duża dla grupy.", domyslna: 1 },
+  { klucz: "uwagi_prowadzacych", label: "Uwagi prowadzących", opis: "Budynek, wolny dzień, pora dnia, długość przerwy.", domyslna: 1 },
+  { klucz: "uwagi_po_godzinie", label: "Uwagi: bez zajęć po godzinie", opis: "Prośby o brak zajęć po danej godzinie.", domyslna: 3 },
 ];
 
 export const WAGA_LABEL: Record<string, string> = Object.fromEntries(WAGI.map((w) => [w.klucz, w.label]));
